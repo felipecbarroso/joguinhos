@@ -1,11 +1,11 @@
 import { barra, aviso, avisoAberto, tom, ruido, vitoria, guardar, lembrar, sorteio } from '../comum.js';
-import { bicho, bolha, brilho, mar, CORES } from './desenho.js';
+import { bicho, bolha, brilho, mar, atras, frente, prateleira, CORES } from './desenho.js';
 
 const cv = document.getElementById('c'), c = cv.getContext('2d');
-const VAGAS = 7, AQUARIOS = 4, PEDE = 3;
-let W, H, X0, L, u, topo, yAq, yBan, yTanque, chao, fundo;
+// Regra: as vasilhas começam livres. O primeiro peixe ocupa uma vazia; o igual cai na mesma, e o par vai embora.
+let W, H, X0, L, u, topo, rAq, yAq, yTanque, chao, fundo, nAq = 5;
 let nivel = lembrar('peixes.fase', 1), T = 0;
-let bolhas, fila, aquarios, bandeja, voos, particulas, total, guardados, ajudas, acabou, parado, dica;
+let bolhas, fila, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado, dica;
 
 const topbar = barra([{ icone: 'dica', nome: 'Dica', acao: () => { dica = acharDica(); parado = 0; } }, { icone: 'denovo', nome: 'Recomeçar', acao: () => comecar() }]);
 
@@ -14,37 +14,28 @@ function medir() {
   W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
   L = Math.min(W, H * .62, 700); X0 = (W - L) / 2; u = L / 375;
   topo = document.querySelector('.barra').getBoundingClientRect().bottom + 8;
-  yAq = topo + 40 * u; yBan = topo + 118 * u; yTanque = topo + 146 * u; chao = H - 14 * u;
+  rAq = Math.min(L / nAq * .45, 38 * u); yAq = topo + rAq * .95; yTanque = yAq + rAq * 1.250; chao = H - 14 * u;
   const f = document.createElement('canvas'); f.width = W; f.height = H; mar(f.getContext('2d'), W, H); fundo = f;
   if (bolhas && antes) for (const b of bolhas) { b.x = b.px = X0 + (b.x - x0) * u / antes; b.y = b.py = chao - (chaoA - b.y) * u / antes; b.r *= u / antes; }
 }
 const RAIO = [0, 27, 35, 41, 46, 51, 55];
 let esc = 1; // fases com poucos peixes ficam com bolhas maiores
 const raioDe = n => RAIO[Math.min(6, Math.max(1, n))] * u * esc, raio = b => raioDe(b.peixes.length);
-const xAq = i => X0 + L * (i + .5) / AQUARIOS;
-const xVaga = i => X0 + L / 2 + (i - (VAGAS - 1) / 2) * 47 * u;
+const xAq = i => X0 + L * (i + .5) / nAq;
 
 function comecar(n = nivel) {
   nivel = n; guardar('peixes.fase', n); topbar.fase(n);
-  const R = sorteio(n * 7919), tipos = Math.min(4 + Math.floor((n - 1) / 2), 8), trios = Math.min(10 + n * 2, 42);
-  const conta = Array.from({ length: tipos }, () => 0);
-  for (let i = 0; i < trios; i++) conta[i % tipos] += 3;
-  // separa os peixes em grupinhos e junta grupinhos em bolhas
-  let grupos = [];
-  conta.forEach((q, k) => { while (q > 0) { const g = Math.min(q, 1 + Math.floor(R() * 3)); grupos.push([k, g]); q -= g; } });
-  for (let i = grupos.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [grupos[i], grupos[j]] = [grupos[j], grupos[i]]; }
-  fila = [];
-  while (grupos.length) {
-    const max = n === 1 ? 3 : 2 + Math.floor(R() * 5), p = [];
-    for (let i = 0; i < grupos.length && p.length < max;) { const [k, g] = grupos[i]; if (p.length + g <= Math.max(max, 3) && !p.includes(k)) { for (let j = 0; j < g; j++) p.push(k); grupos.splice(i, 1); } else if (i > 6) break; else i++; }
-    fila.push({ peixes: p, trava: 0 });
-  }
+  const R = sorteio(n * 7919), tipos = Math.min(4 + Math.floor((n - 1) / 2), 12), pares = Math.min(12 + n * 3, 60);
+  nAq = n <= 6 ? 5 : 4; medir();
+  const quais = Array.from({ length: 12 }, (_, i) => i); if (n > 1) for (let i = 11; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [quais[i], quais[j]] = [quais[j], quais[i]]; }
+  const p = []; for (let i = 0; i < pares; i++) p.push(quais[i % tipos], quais[i % tipos]);
+  for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  fila = []; while (p.length) fila.push({ peixes: p.splice(0, n === 1 ? 1 + Math.floor(R() * 3) : 1 + Math.floor(R() * 5)).sort((a, b) => a - b), trava: 0 });
   if (n >= 4) for (let i = 3; i < fila.length; i += Math.max(5, 11 - Math.floor(n / 3))) fila[i].trava = 2 + Math.floor(R() * 2);
-  bolhas = []; bandeja = Array(VAGAS).fill(null); voos = []; particulas = []; total = trios * 3; guardados = 0; ajudas = 0; acabou = false; parado = 0; dica = null;
+  bolhas = []; voos = []; particulas = []; total = pares * 2; guardados = 0; ajudas = 0; acabou = false; parado = 0; dica = null;
   esc = 1; const cabe = L * (chao - yTanque) * .72, soma = fila.reduce((s, d) => s + Math.PI * raioDe(d.peixes.length) ** 2, 0); esc = Math.min(1.4, Math.max(1, Math.sqrt(cabe / soma)));
   encher(true);
-  aquarios = Array.from({ length: AQUARIOS }, () => null);
-  for (let i = 0; i < AQUARIOS; i++) aquarios[i] = novoAquario();
+  aquarios = Array(nAq).fill(null);
 }
 
 function nova(d, y) {
@@ -81,45 +72,26 @@ function fisica(dt) {
   }
 }
 
-const falta = a => a && !a.cheio ? PEDE - a.tem : 0;
-const naBandeja = k => bandeja.filter(v => v === k).length;
-function novoAquario() {
-  const vis = Array(8).fill(0), tot = Array(8).fill(0);
-  for (const b of bolhas) for (const p of b.peixes) { tot[p.k]++; if (!b.trava) vis[p.k]++; }
-  for (const d of fila) for (const k of d.peixes) tot[k]++;
-  bandeja.forEach(k => { if (k !== null) tot[k]++; });
-  const ativo = Array(8).fill(0); for (const a of aquarios) if (a) { tot[a.k] -= falta(a); if (!a.cheio) ativo[a.k]++; }
-  const ocupada = bandeja.filter(v => v !== null).length;
-  let melhor = null, nota = -1e9;
-  for (let k = 0; k < 8; k++) if (tot[k] >= PEDE) {
-    const s = Math.min(3, vis[k] + naBandeja(k)) * 3 + naBandeja(k) * (ocupada >= 3 ? 4 : 1) - ativo[k] * 14 + Math.random() * 3;
-    if (s > nota) { nota = s; melhor = k; }
-  }
-  return melhor === null ? null : { k: melhor, tem: 0, chegou: 0, cheio: false, s: 0 };
-}
-function puxarBandeja() {
-  aquarios.forEach((a, i) => { if (a) bandeja.forEach((k, v) => { if (k === a.k && falta(a) > 0) { bandeja[v] = null; voar(k, xVaga(v), yBan, { aq: i, a }, 0); a.tem++; } }); });
-}
 function voar(k, x, y, alvo, espera) { voos.push({ k, x0: x, y0: y, alvo, t: -espera, x, y }); }
 
 function tocar(x, y) {
-  if (acabou || avisoAberto() || y < yBan + 25 * u) return;
+  if (acabou || avisoAberto() || y < yTanque - 6 * u) return;
   let alvo = null, dist = 1e9;
   for (const b of bolhas) { const d = Math.hypot(b.x - x, b.y - y); if (d < b.r + 5 * u && d - b.r < dist) { dist = d - b.r; alvo = b; } }
   if (!alvo) return;
   parado = 0; dica = null;
   if (alvo.trava) { alvo.treme = 1; tom(180, .12, { tipo: 'triangle' }); return; }
   let perto = null, dp = 1e9; for (const p of alvo.peixes) { const d = Math.hypot(alvo.x + p.x - x, alvo.y + p.y - y); if (d < dp) { dp = d; perto = p; } }
-  const k = perto.k; let i = 0, semVaga = false;
-  for (const p of alvo.peixes.filter(p => p.k === k)) {
-    const qa = aquarios.findIndex(a => a && a.k === k && falta(a) > 0); let onde;
-    if (qa >= 0) { aquarios[qa].tem++; onde = { aq: qa, a: aquarios[qa] }; }
-    else { const v = bandeja.indexOf(null); if (v < 0) { semVaga = true; break; } bandeja[v] = k; onde = { vaga: v }; }
-    alvo.peixes.splice(alvo.peixes.indexOf(p), 1); voar(k, alvo.x + p.x, alvo.y + p.y, onde, i * .07); tom(420 + i * 90, .14, { ate: 760 + i * 90 }); i++;
+  const k = perto.k; let qa = aquarios.findIndex(a => a && a.k === k && a.tem === 1); if (qa < 0) qa = aquarios.indexOf(null);
+  if (qa < 0) {
+    alvo.treme = 1; tom(260, .25, { tipo: 'triangle', ate: 150 });
+    // se algum par ainda está saindo, é só esperar um instante
+    if (aquarios.every(a => a.tem === 1)) aviso({ titulo: 'Encheu tudo!', botoes: [{ icone: 'mais', texto: 'Esvaziar', acao: esvaziar }, { icone: 'denovo', texto: 'Recomeçar', acao: () => comecar() }] });
+    return;
   }
+  const a = aquarios[qa] ??= { k, tem: 0, chegou: 0, cheio: false }; a.tem++;
+  alvo.peixes.splice(alvo.peixes.indexOf(perto), 1); voar(k, alvo.x + perto.x, alvo.y + perto.y, { aq: qa, a }, 0); tom(a.tem === 2 ? 560 : 420, .14, { ate: a.tem === 2 ? 980 : 720 });
   if (!alvo.peixes.length) estourar(alvo);
-  if (semVaga) { alvo.treme = 1; tom(260, .35, { tipo: 'triangle', ate: 130 });
-    aviso({ titulo: 'A bandeja encheu!', botoes: [{ icone: 'mais', texto: 'Esvaziar', acao: esvaziar }, { icone: 'denovo', texto: 'Recomeçar', acao: () => comecar() }] }); }
 }
 function estourar(b) {
   bolhas.splice(bolhas.indexOf(b), 1); ruido(.09, { freq: 2400, vol: .25, tipo: 'bandpass' }); tom(700, .09, { ate: 1300, vol: .15 });
@@ -127,39 +99,36 @@ function estourar(b) {
   for (const o of bolhas) if (o.trava && --o.trava === 0) tom(900, .25, { ate: 1500, vol: .15 });
 }
 function esvaziar() {
-  ajudas++; const p = bandeja.filter(v => v !== null).sort(); bandeja.fill(null); voos = voos.filter(v => v.alvo.a);
-  while (p.length) nova({ peixes: p.splice(0, 4), trava: 0 }, yTanque - 50 * u);
+  ajudas++; const p = []; aquarios.forEach((a, i) => { if (a?.tem === 1) { p.push(a.k); guardados -= a.chegou; aquarios[i] = null; voos = voos.filter(v => v.alvo.a !== a); } });
+  while (p.length) nova({ peixes: p.splice(0, 3), trava: 0 }, yTanque - 50 * u);
 }
 function acharDica() {
-  let m = null, s = 0;
-  for (const b of bolhas) if (!b.trava && b.y > yTanque) for (const p of b.peixes) { const n = b.peixes.filter(q => q.k === p.k).length; const f = aquarios.reduce((z, a) => z + (a && a.k === p.k ? falta(a) : 0), 0); const v = f ? 10 + Math.min(n, f) * 2 - Math.max(0, n - f) * 3 : 0; if (v > s) { s = v; m = { b, k: p.k }; } }
-  return m;
+  const vis = {}; for (const b of bolhas) if (!b.trava && b.y > yTanque) for (const p of b.peixes) (vis[p.k] ??= []).push({ b, k: p.k });
+  for (const a of aquarios) if (a?.tem === 1 && vis[a.k]) return vis[a.k][0];
+  if (!aquarios.includes(null)) return null;
+  const l = Object.values(vis); return (l.find(v => v.length > 1) || l[0])?.[0] || null;
 }
 
 function passo(dt) {
   T += dt; parado += dt; fisica(dt);
   for (const b of bolhas) { arrumar(b, .14); b.treme = Math.max(0, b.treme - dt * 2.500); }
   for (const v of voos) { v.t += dt; if (v.t >= .5 && !v.fim) { v.fim = true;
-    if (v.alvo.a) { const a = v.alvo.a; a.chegou++; guardados++; tom(520 + a.chegou * 130, .18, { tipo: 'triangle' }); ruido(.08, { freq: 900, vol: .12 });
-      if (a.chegou === PEDE) { a.cheio = true; a.sai = .65; tom(1050, .3, { tipo: 'triangle', espera: .08 }); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
+    { const a = v.alvo.a; a.chegou++; guardados++; if (a.chegou === 1) tom(560, .16, { tipo: 'triangle' }); ruido(.08, { freq: 900, vol: .12 });
+      if (a.chegou === 2) { a.cheio = true; a.sai = .55; [660, 880, 1175].forEach((f, i) => tom(f, .2, { tipo: 'triangle', espera: i * .06 })); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
   voos = voos.filter(v => !v.fim);
-  aquarios.forEach((a, i) => { if (!a) return; a.s = Math.min(1, a.s + dt * 4); if (a.cheio && (a.sai -= dt) <= 0) { aquarios[i] = null; aquarios[i] = novoAquario(); puxarBandeja(); } });
+  aquarios.forEach((a, i) => { if (a?.cheio && (a.sai -= dt) <= 0) aquarios[i] = null; });
   for (const p of particulas) { p.v -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * u * dt; } particulas = particulas.filter(p => p.v > 0);
   if (fila.length && bolhas.every(b => b.y - b.r > yTanque - 30 * u)) encher();
   if (bolhas.length && !fila.length && bolhas.every(b => b.trava)) bolhas.forEach(b => b.trava = 0);
   if (parado > (nivel === 1 ? 2.500 : 9) && !dica && !acabou) dica = acharDica();
   if (!acabou && guardados === total) { acabou = true; vitoria(); const f = nivel; guardar('peixes.fase', f + 1);
-    setTimeout(() => aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(f + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(f) }] }), 700); }
+    setTimeout(() => acabou && aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(f + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(f) }] }), 700); }
 }
 
 function aquario(x, y, a) {
-  const r = 34 * u;
-  c.fillStyle = '#d9f3ff40'; c.beginPath(); c.arc(x, y, r, -1.050, Math.PI + 1.050); c.closePath(); c.fill();
-  c.save(); c.clip(); c.fillStyle = '#4fc3f799'; c.fillRect(x - r, y - r * .45, 2 * r, 2 * r); c.fillStyle = '#f0cd86'; c.beginPath(); c.ellipse(x, y + r * .95, r, r * .32, 0, 0, 7); c.fill(); c.restore();
-  if (a) for (let i = 0; i < a.chegou; i++) bicho(c, a.k, x + [-12, 12, 0][i] * u, y + [-3, -1, 13][i] * u + Math.sin(T * 3 + i) * 1.500 * u, 30 * u, 0, i === 1);
-  c.strokeStyle = '#e8f8ff'; c.lineWidth = 3 * u; c.beginPath(); c.arc(x, y, r, -1.050, Math.PI + 1.050); c.stroke();
-  c.lineWidth = 5 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - r * .56, y - r * .87); c.lineTo(x + r * .56, y - r * .87); c.stroke();
-  c.strokeStyle = '#ffffffb0'; c.lineWidth = 3 * u; c.beginPath(); c.arc(x, y, r * .78, 3.300, 3.900); c.stroke();
+  const r = rAq, sobe = a?.cheio ? (.55 - a.sai) / .55 : 0; atras(c, x, y, r, a?.cheio ? 1 : 0);
+  if (a) for (let i = 0; i < a.chegou; i++) { c.globalAlpha = 1 - sobe * sobe; bicho(c, a.k, x + (a.tem === 1 ? 0 : i ? .38 : -.38) * r, y + (a.tem === 1 ? .08 : i ? .2 : -.04) * r + Math.sin(T * 3 + i) * r * .05 - sobe * sobe * r * 1.600, r * (a.tem === 1 ? 1.200 : 1), Math.sin(T * 2 + i) * .08, i === 1); c.globalAlpha = 1; }
+  frente(c, x, y, r, a?.cheio ? 1 : 0);
 }
 function desenhar() {
   c.drawImage(fundo, 0, 0, W, H);
@@ -172,21 +141,11 @@ function desenhar() {
     if (b.trava) { c.fillStyle = '#fff'; c.strokeStyle = '#6d32c4'; c.lineWidth = 6 * u; c.lineJoin = 'round'; c.font = `900 ${34 * u}px ui-rounded,system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(b.trava, x, y); c.fillText(b.trava, x, y); }
     brilho(c, x, y, b.r);
   }
-  // prateleira com os aquários
-  c.save(); c.beginPath(); c.rect(0, 0, W, yBan + 25 * u); c.clip(); c.drawImage(fundo, 0, 0, W, H); c.restore();
-  c.fillStyle = '#8a4b1d'; c.fillRect(X0, yAq + 33 * u, L, 11 * u); c.fillStyle = '#c9782f'; c.fillRect(X0, yAq + 32 * u, L, 6 * u);
-  for (let i = 0; i < AQUARIOS; i++) {
-    const a = aquarios[i], x = xAq(i), s = a ? (a.cheio ? 1 + Math.sin((.65 - a.sai) * 14) * .06 : .7 + .3 * a.s) : 1;
-    c.save(); c.translate(x, yAq); c.scale(s, s); aquario(0, 0, a); c.restore();
-    if (a) { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - 36 * u, yAq + 27 * u, 72 * u, 31 * u, 15 * u); c.fill(); bicho(c, a.k, x - 17 * u, yAq + 42 * u, 29 * u);
-      for (let j = 0; j < PEDE; j++) { c.fillStyle = j < a.chegou ? '#1f9d4d' : '#cdd7e6'; c.beginPath(); c.arc(x + (5 + j * 11) * u, yAq + 42.500 * u, 4.500 * u, 0, 7); c.fill(); } }
-  }
-  // bandeja
-  const cheia = bandeja.filter(v => v !== null).length;
-  c.fillStyle = cheia >= 6 ? '#d6452f' : '#083a7ccc'; c.beginPath(); c.roundRect(X0 + 16 * u, yBan - 23 * u, L - 32 * u, 46 * u, 16 * u); c.fill();
-  for (let i = 0; i < VAGAS; i++) { c.fillStyle = '#ffffff2e'; c.beginPath(); c.roundRect(xVaga(i) - 21 * u, yBan - 18 * u, 42 * u, 36 * u, 11 * u); c.fill();
-    if (bandeja[i] !== null && !voos.some(v => v.alvo.vaga === i)) bicho(c, bandeja[i], xVaga(i), yBan, 34 * u); }
-  for (const v of voos) { const t = Math.max(0, v.t / .5), e = t * t * (3 - 2 * t), tx = v.alvo.a ? xAq(v.alvo.aq) : xVaga(v.alvo.vaga), ty = v.alvo.a ? yAq : yBan;
+  // prateleira com as vasilhas
+  c.save(); c.beginPath(); c.rect(0, 0, W, yTanque - 6 * u); c.clip(); c.drawImage(fundo, 0, 0, W, H); c.restore();
+  prateleira(c, X0, yAq + rAq * .86, L, rAq * .2);
+  aquarios.forEach((a, i) => aquario(xAq(i), yAq, a));
+  for (const v of voos) { const t = Math.max(0, v.t / .5), e = t * t * (3 - 2 * t), tx = xAq(v.alvo.aq), ty = yAq;
     bicho(c, v.k, v.x0 + (tx - v.x0) * e, v.y0 + (ty - v.y0) * e - Math.sin(e * 3.140) * 36 * u, (38 + Math.sin(e * 3.140) * 16) * u, Math.sin(T * 22) * .18, tx < v.x0); }
   for (const p of particulas) { c.globalAlpha = Math.min(1, p.v * 2); c.fillStyle = p.cor || '#e4f7ff'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); } c.globalAlpha = 1;
   if (nivel === 1 && dica && bolhas.includes(dica.b) && !acabou) mao(dica);
@@ -201,6 +160,6 @@ cv.addEventListener('pointerdown', e => tocar(e.clientX, e.clientY));
 addEventListener('resize', medir);
 let ant = 0;
 function quadro(t) { const dt = Math.min(.04, (t - ant) / 1000 || .016); ant = t; if (!avisoAberto()) for (let s = dt; s > 0; s -= 1 / 60) passo(Math.min(s, 1 / 60)); desenhar(); requestAnimationFrame(quadro); }
-topbar.fase(nivel); medir(); comecar(); requestAnimationFrame(quadro);
+comecar(); requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, acharDica, tocar, estado: () => ({ nivel, bolhas, fila, bandeja, aquarios, guardados, total, acabou, voos }) };
+window.jogo = { passo, desenhar, comecar, acharDica, tocar, estado: () => ({ nivel, bolhas, fila, aquarios, guardados, total, acabou, voos }) };

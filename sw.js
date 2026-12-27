@@ -1,6 +1,6 @@
 // Guarda os jogos no aparelho. Abre na hora pelo que está guardado e busca a versão nova por trás.
-const CAIXA = 'joguinhos-v2';
-const TUDO = ['./', 'comum.css', 'comum.js', 'capa-canhao.js', 'manifest.json', 'icone.png', 'aquarios/', 'aquarios/jogo.js', 'aquarios/regras.js', 'peixes/desenho.js',
+const CAIXA = 'joguinhos-v3';
+const TUDO = ['./', 'comum.css', 'comum.js', 'capa-canhao.js', 'manifest.json', 'icone.png', 'peixes/', 'peixes/jogo.js', 'peixes/desenho.js',
   'canhao/', 'canhao/jogo.js', 'canhao/fases.js', 'canhao/cenario.js', 'canhao/arraial.js', 'lib/three.module.min.js', 'lib/rapier.es.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(TUDO)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('joguinhos-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));

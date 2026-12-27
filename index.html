@@ -9,6 +9,7 @@
 html,body{overflow:auto;touch-action:pan-y;background:#0a3b86}
 main{min-height:100dvh;display:flex;flex-direction:column}
 main a{position:relative;flex:1 0 42dvh;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:0 16px calc(20px + var(--fim,0px))}
+main a:first-child{padding-top:env(safe-area-inset-top)}
 main a:last-child{--fim:env(safe-area-inset-bottom)}
 main canvas{position:absolute}
 main a span{position:relative;display:flex;align-items:center;gap:12px;background:#fff;color:var(--t);border-radius:99px;padding:12px 26px 12px 14px;font-size:clamp(21px,6vw,32px);line-height:1.05;box-shadow:0 6px 0 #0003}
@@ -19,22 +20,24 @@ main svg{width:46px;height:46px;padding:11px 9px 11px 13px;border-radius:50%;bac
 </style></head><body><main id="jogos"></main>
 <script type="module">
 import { icone } from './comum.js';
-import { bicho, mar, atras, frente, prateleira } from './peixes/desenho.js';
+import { bicho, bolha, brilho, mar, atras, frente, prateleira } from './peixes/desenho.js';
 import { festa } from './capa-canhao.js';
 // Para acrescentar um jogo novo: crie a pasta dele e ponha mais uma linha aqui.
 const JOGOS = [
-  { pasta: 'aquarios/', nome: 'Pares no Aquário', cor: '#0c62b4', capa: aquarios },
+  { pasta: 'peixes/', nome: 'Peixinhos na Bolha', cor: '#0c62b4', capa: peixes },
   { pasta: 'canhao/', nome: 'Canhão da Festa', cor: '#c42a32', capa: festa },
 ];
-function aquarios(c, w, h, t) {
-  mar(c, w, h, t); const r = Math.min(w * .155, h * .165), dx = Math.min(w * .325, r * 2.350), X = w / 2, Y = [h * .24, h * .24 + r * 2.300];
-  const A = [[[0, 0], [5, 3], [2, 10]], [[8, 6], [9, 9], [11, 1]]];
-  A.forEach((l, i) => { prateleira(c, X - dx * 1.480, Y[i] + r * .86, dx * 2.960, r * .2); l.forEach((p, j) => { const x = X + (j - 1) * dx, par = p[0] === p[1] ? .5 + .5 * Math.sin(t * 3) : 0; atras(c, x, Y[i], r, par);
-    p.forEach((k, q) => bicho(c, k, x + (q ? .42 : -.42) * r, Y[i] + (q ? .22 : -.1) * r + Math.sin(t * 1.800 + i + j * 2 + q) * r * .06, r * 1.020, Math.sin(t * 1.500 + j + q) * .08, q === 1)); frente(c, x, Y[i], r, par); }); });
+function peixes(c, w, h, t, relogio) { // relogio = espaço da barra do iPhone
+  mar(c, w, h, t); const m = Math.min(w, (h - relogio) * .95), r = m * .12, topo = relogio + 8 + r * 1.050, meio = (topo + r + h - 100) / 2;
+  prateleira(c, w / 2 - m * .5, topo + r * .86, m, r * .2);
+  [[0, 0], [5], [], [9]].forEach((p, i) => { const x = w / 2 + (i - 1.500) * m * .25, par = p.length > 1 ? .5 + .5 * Math.sin(t * 3) : 0; atras(c, x, topo, r, par);
+    p.forEach((k, j) => bicho(c, k, x + (p.length > 1 ? (j ? .38 : -.38) : 0) * r, topo + (j ? .2 : 0) * r + Math.sin(t * 2 + i + j) * r * .06, r * (p.length > 1 ? 1 : 1.200), 0, j === 1)); frente(c, x, topo, r, par); });
+  [[0, .02, .17, [5, 3, 2]], [-.33, -.09, .12, [9, 10]], [.33, -.08, .12, [8]], [-.35, .15, .095, [4]], [.35, .155, .095, [6]]].forEach(([x, y, q, p], i) => { const X = w / 2 + x * m, Y = meio + y * m + Math.sin(t * 1.200 + i * 2) * 4, R = q * m; bolha(c, X, Y, R);
+    p.forEach((k, j) => { const a = j / p.length * 6.283 - 1.570, d = p.length > 1 ? R * .43 : 0; bicho(c, k, X + Math.cos(a) * d, Y + Math.sin(a) * d, R * (p.length > 1 ? .95 : 1.400), Math.sin(t * 1.500 + j + i) * .1, x > 0); }); brilho(c, X, Y, R); });
 }
 const main = document.getElementById('jogos');
 const itens = JOGOS.map(j => { const a = document.createElement('a'); a.href = j.pasta; a.style.setProperty('--t', j.cor); a.innerHTML = `<canvas aria-hidden="true"></canvas><span>${icone('ir')}</span>`; a.lastChild.append(j.nome); main.append(a); return { j, a, k: a.firstChild }; });
 const calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
-function pinta(ms) { for (const { j, a, k } of itens) { const w = a.clientWidth, h = a.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (k.width !== Math.round(w * d) || k.height !== Math.round(h * d)) { k.width = Math.round(w * d); k.height = Math.round(h * d); } const c = k.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); j.capa(c, w, h, calma ? 0 : ms / 1000); } if (!calma) requestAnimationFrame(pinta); }
+function pinta(ms) { for (const { j, a, k } of itens) { const w = a.clientWidth, h = a.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (k.width !== Math.round(w * d) || k.height !== Math.round(h * d)) { k.width = Math.round(w * d); k.height = Math.round(h * d); } const c = k.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); j.capa(c, w, h, calma ? 0 : ms / 1000, parseFloat(getComputedStyle(a).paddingTop) || 0); } if (!calma) requestAnimationFrame(pinta); }
 pinta(0); if (calma) addEventListener('resize', () => pinta(0));
 </script></body></html>
