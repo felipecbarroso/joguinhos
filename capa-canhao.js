@@ -3,7 +3,7 @@ let fundo, chave;
 export function festa(c, w, h, t) {
   if (chave !== w + 'x' + h) { chave = w + 'x' + h; const d = Math.min(2, devicePixelRatio || 1); fundo = document.createElement('canvas'); fundo.width = w * d; fundo.height = h * d; const f = fundo.getContext('2d'); f.scale(d, d); pintar(f, w, h, .56); }
   c.drawImage(fundo, 0, 0, w, h);
-  const u = Math.min(w, h * 1.100) / 390, x = w / 2, y = h * .6;
+  const u = Math.min(w, h * 1.100) / 390, x = w / 2, y = Math.min(h * .6, h - 96 - 46 * u);
   c.fillStyle = '#00000022'; c.beginPath(); c.ellipse(x + 62 * u, y + 25 * u, 105 * u, 9 * u, 0, 0, 7); c.fill();
   c.fillStyle = '#c0392b'; c.fillRect(x + 55 * u, y - 20 * u, 14 * u, 42 * u); c.fillStyle = '#c5803b'; c.beginPath(); c.roundRect(x - 26 * u, y - 30 * u, 176 * u, 12 * u, 4 * u); c.fill();
   for (let r = 0; r < 4; r++) for (let i = 0; i < 4 - r; i++) { const X = x + 62 * u + (i - (3 - r) / 2) * 38 * u, Y = y - 30 * u - r * 38 * u, W = 35 * u, H = 37 * u; c.save(); c.beginPath(); c.roundRect(X - W / 2, Y - H, W, H, 5 * u); c.clip();

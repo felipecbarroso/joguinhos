@@ -8,7 +8,7 @@
 <style>
 html,body{overflow:auto;touch-action:pan-y;background:#0a3b86}
 main{min-height:100dvh;display:flex;flex-direction:column}
-main a{position:relative;flex:1 0 42dvh;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:0 16px calc(20px + var(--fim,0px))}
+main a{position:relative;flex:1 0 max(236px,33.33dvh);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:0 16px calc(20px + var(--fim,0px))}
 main a:first-child{padding-top:env(safe-area-inset-top)}
 main a:last-child{--fim:env(safe-area-inset-bottom)}
 main canvas{position:absolute}
@@ -16,19 +16,21 @@ main a span{position:relative;display:flex;align-items:center;gap:12px;backgroun
 main a:active span{transform:translateY(5px);box-shadow:0 1px 0 #0003}
 main a:focus-visible{outline-offset:-8px}
 main svg{width:46px;height:46px;padding:11px 9px 11px 13px;border-radius:50%;background:var(--t);color:#fff;flex:none}
-@media(orientation:landscape){main{flex-direction:row;flex-wrap:wrap}main a{flex:1 0 40%;min-height:100dvh}}
+@media(orientation:landscape){main{flex-direction:row;flex-wrap:wrap}main a{flex:1 0 30%;min-height:100dvh}}
 </style></head><body><main id="jogos"></main>
 <script type="module">
 import { icone } from './comum.js';
 import { bicho, bolha, brilho, mar, atras, frente, prateleira } from './peixes/desenho.js';
 import { festa } from './capa-canhao.js';
+import { bichos } from './capa-juntar.js';
 // Para acrescentar um jogo novo: crie a pasta dele e ponha mais uma linha aqui.
 const JOGOS = [
   { pasta: 'peixes/', nome: 'Peixinhos na Bolha', cor: '#0c62b4', capa: peixes },
   { pasta: 'canhao/', nome: 'Canhão da Festa', cor: '#c42a32', capa: festa },
+  { pasta: 'juntar/', nome: 'Junta Bichinhos', cor: '#6a45b8', capa: bichos },
 ];
 function peixes(c, w, h, t, relogio) { // relogio = espaço da barra do iPhone
-  mar(c, w, h, t); const m = Math.min(w, (h - relogio) * .95), r = m * .12, topo = relogio + 8 + r * 1.050, meio = (topo + r + h - 100) / 2;
+  mar(c, w, h, t); const m = Math.min(w, (h - relogio) * .86), r = m * .12, topo = relogio + 8 + r * 1.050, meio = (topo + r + h - 100) / 2;
   prateleira(c, w / 2 - m * .5, topo + r * .86, m, r * .2);
   [[0, 0], [5], [], [9]].forEach((p, i) => { const x = w / 2 + (i - 1.500) * m * .25, par = p.length > 1 ? .5 + .5 * Math.sin(t * 3) : 0; atras(c, x, topo, r, par);
     p.forEach((k, j) => bicho(c, k, x + (p.length > 1 ? (j ? .38 : -.38) : 0) * r, topo + (j ? .2 : 0) * r + Math.sin(t * 2 + i + j) * r * .06, r * (p.length > 1 ? 1 : 1.200), 0, j === 1)); frente(c, x, topo, r, par); });
