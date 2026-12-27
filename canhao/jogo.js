@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from 'rapier';
-import { barra, aviso, avisoAberto, tom, ruido, vitoria, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, guardar, lembrar, sorteio } from '../comum.js';
 import { fase } from './fases.js';
 import { cenario, tex } from './cenario.js';
 
@@ -104,7 +104,7 @@ function atirar() {
   const b = mundo.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, o.y, o.z).setLinvel(v.x, v.y, v.z).setCcdEnabled(true));
   const col = mundo.createCollider(RAPIER.ColliderDesc.ball(.34).setDensity(5).setRestitution(.2).setFriction(.5).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), b);
   const m = new THREE.Mesh(geoBola, matBola); m.castShadow = true; cena.add(m); const p = { b, m, bala: true, t: 0, v: new THREE.Vector3(v.x, v.y, v.z) }; porCol.set(col.handle, p); balas.push(p);
-  tom(150, .3, { ate: 45, vol: .5 }); ruido(.25, { freq: 900, ate: 150, vol: .4 }); for (let i = 0; i < 9; i++) caco(o, '#ffffff', 2.500, n);
+  tocar('canhao'); for (let i = 0; i < 9; i++) caco(o, '#ffffff', 2.500, n);
 }
 let toque = false;
 cv.addEventListener('pointerdown', e => { if (avisoAberto() || acabou || !bolas) return; toque = true; apontar(e.clientX, e.clientY); mira.visible = true; });
@@ -122,10 +122,9 @@ function tirar(p) { if (p.morta) return; p.morta = true; const c = p.b.collider(
 function quebrar(p) {
   if (p.morta) return; const o = p.m.position.clone(); tirar(p);
   for (let i = 0; i < 8 + p.w * 3; i++) caco(o, M[p.tipo].cor, 5);
-  if (p.tipo === 'g') { tom(1900, .25, { ate: 2900, vol: .12, tipo: 'triangle' }); ruido(.25, { freq: 5000, tipo: 'highpass', vol: .25 }); }
-  else if (p.tipo !== 'x') { ruido(.16, { freq: p.tipo === 's' ? 500 : 1800, vol: .35 }); tom(p.tipo === 's' ? 110 : 330, .12, { ate: 80, vol: .25, tipo: 'triangle' }); }
+  tocar({ g: 'gelo', s: 'pedra', p: 'louca', x: 'fogos' }[p.tipo]);
   if (p.tipo === 'x') {
-    treme = 1.300; tom(110, .5, { ate: 30, vol: .6 }); ruido(.6, { freq: 2200, ate: 120, vol: .55 }); [900, 1300, 1700].forEach((f, i) => tom(f, .2, { ate: f * 1.500, vol: .08, espera: .1 + i * .07 }));
+    treme = 1.300;
     for (let i = 0; i < 45; i++) caco(o, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964', '#ffffff'][i % 5], 13);
     for (const q of [...pecas]) if (!q.morta && q !== p) { const d = q.m.position.clone().sub(o), r = d.length(); if (r > 2.300) continue; if (M[q.tipo].quebra && r < 1.200) mortos.push(q); else { const k = q.b.mass() * 9 * (1 - r / 2.600); d.normalize(); q.b.applyImpulse({ x: d.x * k, y: (d.y + .5) * k, z: (d.z - .5) * k }, true); } }
   }
@@ -139,8 +138,8 @@ function passo() {
     const vel = a && b ? a.v.distanceTo(b.v) : (a || b)?.v.length() || 0;
     for (const [p, o] of [[a, b], [b, a]]) if (p && !p.bala) {
       const forte = o?.bala ? vel > 4 : vel > 5.500; if (!forte) continue;
-      if (p.vida && !(p.bateu > T - .15)) { p.bateu = T; if (--p.vida <= 0) { mortos.push(p); if (o?.bala) o.furou = true; } else ruido(.1, { freq: 700, vol: .3 }); }
-      else if (!p.vida && T - (p.som || 0) > .12) { p.som = T; p.tipo === 'c' ? tom(700 + Math.random() * 700, .1, { tipo: 'square', vol: .05 }) : tom(170 + Math.random() * 90, .09, { tipo: 'triangle', vol: .22 }); }
+      if (p.vida && !(p.bateu > T - .15)) { p.bateu = T; if (--p.vida <= 0) { mortos.push(p); if (o?.bala) o.furou = true; } else tocar('trinca'); }
+      else if (!p.vida && T - (p.som || 0) > .12) { p.som = T; tocar(p.tipo === 'c' ? 'lata' : 'madeira', { vol: Math.min(1, .35 + vel / 16) }); }
     }
   });
   for (const p of balas) if (p.furou) p.b.setLinvel({ x: p.v.x * .8, y: p.v.y * .8, z: p.v.z * .8 }, true);
@@ -150,7 +149,7 @@ function passo() {
   pecas = pecas.filter(p => !p.morta); for (const b of balas) if ((b.t += dt) > 4 || b.b.translation().z < -25) tirar(b); balas = balas.filter(b => !b.morta);
   calmo = mexe ? 0 : calmo + dt;
   if (!acabou) {
-    if (!pecas.some(p => !p.fora)) { acabou = true; vitoria(); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
+    if (!pecas.some(p => !p.fora)) { acabou = true; tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
       setTimeout(() => aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
     else if (!bolas && T - ultimo > 2.500 && (calmo > .6 || T - ultimo > 7)) aviso({ titulo: 'Quase!', botoes: [{ icone: 'mais', texto: 'Mais 3 bolas', acao: () => { ajudas++; bolas = maxBolas = 3; pintaBolas(); } }, { icone: 'denovo', texto: 'De novo', acao: () => comecar() }] });
   }

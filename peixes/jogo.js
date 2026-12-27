@@ -1,4 +1,4 @@
-import { barra, aviso, avisoAberto, tom, ruido, vitoria, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, guardar, lembrar, sorteio } from '../comum.js';
 import { bicho, bolha, brilho, mar, atras, frente, prateleira, CORES } from './desenho.js';
 
 const cv = document.getElementById('c'), c = cv.getContext('2d');
@@ -74,29 +74,29 @@ function fisica(dt) {
 
 function voar(k, x, y, alvo, espera) { voos.push({ k, x0: x, y0: y, alvo, t: -espera, x, y }); }
 
-function tocar(x, y) {
+function encostar(x, y) {
   if (acabou || avisoAberto() || y < yTanque - 6 * u) return;
   let alvo = null, dist = 1e9;
   for (const b of bolhas) { const d = Math.hypot(b.x - x, b.y - y); if (d < b.r + 5 * u && d - b.r < dist) { dist = d - b.r; alvo = b; } }
   if (!alvo) return;
   parado = 0; dica = null;
-  if (alvo.trava) { alvo.treme = 1; tom(180, .12, { tipo: 'triangle' }); return; }
+  if (alvo.trava) { alvo.treme = 1; tocar('toc'); return; }
   let perto = null, dp = 1e9; for (const p of alvo.peixes) { const d = Math.hypot(alvo.x + p.x - x, alvo.y + p.y - y); if (d < dp) { dp = d; perto = p; } }
   const k = perto.k; let qa = aquarios.findIndex(a => a && a.k === k && a.tem === 1); if (qa < 0) qa = aquarios.indexOf(null);
   if (qa < 0) {
-    alvo.treme = 1; tom(260, .25, { tipo: 'triangle', ate: 150 });
+    alvo.treme = 1; tocar('toc');
     // se algum par ainda está saindo, é só esperar um instante
     if (aquarios.every(a => a.tem === 1)) aviso({ titulo: 'Encheu tudo!', botoes: [{ icone: 'mais', texto: 'Esvaziar', acao: esvaziar }, { icone: 'denovo', texto: 'Recomeçar', acao: () => comecar() }] });
     return;
   }
   const a = aquarios[qa] ??= { k, tem: 0, chegou: 0, cheio: false }; a.tem++;
-  alvo.peixes.splice(alvo.peixes.indexOf(perto), 1); voar(k, alvo.x + perto.x, alvo.y + perto.y, { aq: qa, a }, 0); tom(a.tem === 2 ? 560 : 420, .14, { ate: a.tem === 2 ? 980 : 720 });
+  alvo.peixes.splice(alvo.peixes.indexOf(perto), 1); voar(k, alvo.x + perto.x, alvo.y + perto.y, { aq: qa, a }, 0); tocar('gota');
   if (!alvo.peixes.length) estourar(alvo);
 }
 function estourar(b) {
-  bolhas.splice(bolhas.indexOf(b), 1); ruido(.09, { freq: 2400, vol: .25, tipo: 'bandpass' }); tom(700, .09, { ate: 1300, vol: .15 });
+  bolhas.splice(bolhas.indexOf(b), 1); tocar('estouro', { espera: .05 });
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; particulas.push({ x: b.x + Math.cos(a) * b.r, y: b.y + Math.sin(a) * b.r, vx: Math.cos(a) * 110 * u, vy: Math.sin(a) * 110 * u, r: (2 + Math.random() * 4) * u, v: .5, cor: null }); }
-  for (const o of bolhas) if (o.trava && --o.trava === 0) tom(900, .25, { ate: 1500, vol: .15 });
+  for (const o of bolhas) if (o.trava && --o.trava === 0) tocar('subiu', { vol: .6 });
 }
 function esvaziar() {
   ajudas++; const p = []; aquarios.forEach((a, i) => { if (a?.tem === 1) { p.push(a.k); guardados -= a.chegou; aquarios[i] = null; voos = voos.filter(v => v.alvo.a !== a); } });
@@ -113,15 +113,15 @@ function passo(dt) {
   T += dt; parado += dt; fisica(dt);
   for (const b of bolhas) { arrumar(b, .14); b.treme = Math.max(0, b.treme - dt * 2.500); }
   for (const v of voos) { v.t += dt; if (v.t >= .5 && !v.fim) { v.fim = true;
-    { const a = v.alvo.a; a.chegou++; guardados++; if (a.chegou === 1) tom(560, .16, { tipo: 'triangle' }); ruido(.08, { freq: 900, vol: .12 });
-      if (a.chegou === 2) { a.cheio = true; a.sai = .55; [660, 880, 1175].forEach((f, i) => tom(f, .2, { tipo: 'triangle', espera: i * .06 })); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
+    { const a = v.alvo.a; a.chegou++; guardados++; tocar('mergulho');
+      if (a.chegou === 2) { a.cheio = true; a.sai = .55; tocar('par', { n: 3 + Math.floor(Math.random() * 4), espera: .05 }); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
   voos = voos.filter(v => !v.fim);
   aquarios.forEach((a, i) => { if (a?.cheio && (a.sai -= dt) <= 0) aquarios[i] = null; });
   for (const p of particulas) { p.v -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * u * dt; } particulas = particulas.filter(p => p.v > 0);
   if (fila.length && bolhas.every(b => b.y - b.r > yTanque - 30 * u)) encher();
   if (bolhas.length && !fila.length && bolhas.every(b => b.trava)) bolhas.forEach(b => b.trava = 0);
   if (parado > (nivel === 1 ? 2.500 : 9) && !dica && !acabou) dica = acharDica();
-  if (!acabou && guardados === total) { acabou = true; vitoria(); const f = nivel; guardar('peixes.fase', f + 1);
+  if (!acabou && guardados === total) { acabou = true; tocar('vitoria', { espera: .3 }); const f = nivel; guardar('peixes.fase', f + 1);
     setTimeout(() => acabou && aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(f + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(f) }] }), 700); }
 }
 
@@ -156,10 +156,10 @@ function mao(d) {
   c.roundRect(-5, 0, 10, 30, 5); c.roundRect(-9, 19, 28, 24, 9); c.stroke(); c.fill(); c.restore();
 }
 
-cv.addEventListener('pointerdown', e => tocar(e.clientX, e.clientY));
+cv.addEventListener('pointerdown', e => encostar(e.clientX, e.clientY));
 addEventListener('resize', medir);
 let ant = 0;
 function quadro(t) { const dt = Math.min(.04, (t - ant) / 1000 || .016); ant = t; if (!avisoAberto()) for (let s = dt; s > 0; s -= 1 / 60) passo(Math.min(s, 1 / 60)); desenhar(); requestAnimationFrame(quadro); }
 comecar(); requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, acharDica, tocar, estado: () => ({ nivel, bolhas, fila, aquarios, guardados, total, acabou, voos }) };
+window.jogo = { passo, desenhar, comecar, acharDica, encostar, estado: () => ({ nivel, bolhas, fila, aquarios, guardados, total, acabou, voos }) };

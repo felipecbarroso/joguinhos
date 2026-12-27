@@ -1,4 +1,4 @@
-import { barra, aviso, avisoAberto, tom, ruido, vitoria, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, guardar, lembrar, sorteio } from '../comum.js';
 import { bicho, sombra, atras, frente, prateleira, mar, CORES } from '../peixes/desenho.js';
 import { criar, copia, vazio, temVaga, restam, mover, resolver } from './regras.js';
 
@@ -25,12 +25,12 @@ function comecar(n = nivel) {
   nivel = n; guardar('aquarios.fase', n); topbar.fase(n); e = criar(n, sorteio(n * 5167));
   saindo = []; pontos = []; historia = []; ajudas = 0; acabou = false; parado = 0; vez++; peixes = null; medir(); refazer();
 }
-function desfazer() { if (!historia.length || acabou || avisoAberto()) return; e = historia.pop(); saindo = []; medir(); refazer(); parado = 0; tom(500, .15, { ate: 330 }); }
+function desfazer() { if (!historia.length || acabou || avisoAberto()) return; e = historia.pop(); saindo = []; medir(); refazer(); parado = 0; tocar('gota'); }
 
 function levar(p, para) {
   const antes = copia(e), m = mover(e, p.i, p.v, para); sel = null; dica = null; parado = 0;
-  if (!m) { tom(220, .12, { tipo: 'triangle' }); return false; }
-  historia.push(antes); p.i = para; p.v = m.v; tom(480, .16, { ate: 760 });
+  if (!m) { tocar('toc'); return false; }
+  historia.push(antes); p.i = para; p.v = m.v; tocar('gota');
   let espera = 0;
   for (const a of m.ev) {
     if (a.par !== undefined) { const dois = peixes.filter(q => q.i === a.i && !q.novo); peixes = peixes.filter(q => !dois.includes(q)); saindo.push({ dois, i: a.i, t: -espera }); espera += .5; }
@@ -40,13 +40,13 @@ function levar(p, para) {
   return true;
 }
 function precisaDeEspaco() {
-  aviso({ titulo: 'Quer mais um aquário?', botoes: [{ icone: 'mais', texto: 'Quero!', acao: () => { ajudas++; e.push(vazio()); historia = []; medir(); refazer(); tom(600, .3, { ate: 1100, tipo: 'triangle' }); } },
+  aviso({ titulo: 'Quer mais um aquário?', botoes: [{ icone: 'mais', texto: 'Quero!', acao: () => { ajudas++; e.push(vazio()); historia = []; medir(); refazer(); tocar('subiu'); } },
     { icone: 'voltar', texto: 'Desfazer', acao: desfazer }, { icone: 'denovo', texto: 'Recomeçar', acao: () => comecar() }] });
 }
 function conferir() { const v = vez, n = historia.length; if (!e.some(temVaga) || resolver(e, 1200) === null) setTimeout(() => { if (v === vez && n === historia.length && !acabou) precisaDeEspaco(); }, 900); }
 function vencer() {
   acabou = true; const n = nivel, v = vez; guardar('aquarios.fase', n + 1);
-  setTimeout(() => { if (v !== vez) return; vitoria(); aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }); }, 1500);
+  setTimeout(() => { if (v !== vez) return; tocar('vitoria'); aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }); }, 1500);
 }
 function pedirDica() {
   if (acabou || avisoAberto()) return; const j = resolver(e); parado = 0;
@@ -60,7 +60,7 @@ function desce(x, y) {
   if (acabou || avisoAberto()) return; const i = qual(x, y); if (i < 0) { sel = null; return; }
   if (sel && sel.i !== i && temVaga(e[i])) { levar(sel, i); return; }
   const p = peixeEm(i, x, y); if (!p) { sel = null; return; }
-  arrasto = { p, x, y, x0: x, y0: y, andou: false, era: sel === p }; sel = p; parado = 0; tom(620, .07, { vol: .12 });
+  arrasto = { p, x, y, x0: x, y0: y, andou: false, era: sel === p }; sel = p; parado = 0; tocar('gota');
 }
 function anda(x, y) { if (!arrasto) return; arrasto.x = x; arrasto.y = y; if (Math.hypot(x - arrasto.x0, y - arrasto.y0) > 10) arrasto.andou = true; }
 function sobe() {
@@ -82,7 +82,7 @@ function passo(dt) {
   for (const s of saindo) {
     const era = s.t; s.t += dt; const q = centro(s.i); if (s.t < 0) continue;
     if (s.t < .4) s.dois.forEach((p, j) => { p.x += (q.x + (j ? .36 : -.36) * r - p.x) * k * 1.300; p.y += (q.y - p.y) * k * 1.300; });
-    if (era < .4 && s.t >= .4) { [660, 880, 1175].forEach((f, i) => tom(f, .22, { tipo: 'triangle', espera: i * .07 })); ruido(.1, { freq: 1500, vol: .1 });
+    if (era < .4 && s.t >= .4) { tocar('par', { n: 4 });
       for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; pontos.push({ x: q.x, y: q.y, vx: Math.cos(a) * r * 3, vy: Math.sin(a) * r * 3, v: .8, cor: [CORES[s.dois[0].k], '#fff', '#ffe04a'][i % 3], r: r * (.05 + Math.random() * .06) }); } }
     if (s.t >= .4) s.dois.forEach((p, j) => { const u = s.t - .4; p.y -= (r * 2 + u * r * 14) * dt; p.x += Math.sin(u * 11 + j * 3.140) * r * 1.600 * dt; });
   }

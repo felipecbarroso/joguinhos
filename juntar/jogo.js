@@ -1,4 +1,4 @@
-import { barra, aviso, avisoAberto, tom, ruido, vitoria, guardar, lembrar } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, guardar, lembrar } from '../comum.js';
 import { BICHOS, bichinho, campo } from './bichos.js';
 import { RAIOS, ALT, LINHA, ULTIMO, novo, andar, encheu } from './fisica.js';
 
@@ -24,25 +24,24 @@ function abrir() {
 }
 const limita = x => Math.min(1 - RAIOS[atual], Math.max(RAIOS[atual], x));
 function soltar() {
-  if (pronto < 1 || avisoAberto()) return; const p = novo(atual, limita(mx), .06); p.r = RAIOS[atual]; b.push(p); soltos++; atual = prox; prox = sorteia(); pronto = 0; tom(420, .12, { ate: 240, vol: .15 });
+  if (pronto < 1 || avisoAberto()) return; const p = novo(atual, limita(mx), .06); p.r = RAIOS[atual]; b.push(p); soltos++; atual = prox; prox = sorteia(); pronto = 0; tocar('soltar');
 }
 function juntou(j) {
-  const k = j.k < 0 ? ULTIMO : j.k; pontos += j.k < 0 ? 200 : (k + 1) * (k + 2) / 2; mostraPontos(); const f = 330 * Math.pow(1.122, k * 1.500);
-  tom(f, .16, { tipo: 'triangle', ate: f * 1.500 }); tom(f * 2, .14, { tipo: 'sine', vol: .1, espera: .05 }); ruido(.06, { freq: 1600, vol: .12 });
+  const k = j.k < 0 ? ULTIMO : j.k; pontos += j.k < 0 ? 200 : (k + 1) * (k + 2) / 2; mostraPontos(); tocar('estouro', { vol: .8 }); tocar('marimba', { n: k, espera: .03 }); tocar('marimba', { n: k + 2, vol: .6, espera: .11 });
   for (let i = 0; i < 10 + k * 2; i++) { const a = Math.random() * 6.283, v = (.25 + Math.random() * .5) * (1 + k * .12); efeitos.push({ x: j.x, y: j.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: .6, cor: [BICHOS[k].cor, '#fff', '#ffe04a'][i % 3], r: .008 + Math.random() * .012 }); }
-  if (k + 1 > achados) { achados = k + 1; guardar('juntar.achados', achados); if (k < ULTIMO) { festa = { k, t: 0 }; [523, 659, 784].forEach((q, i) => tom(q, .22, { tipo: 'triangle', espera: .12 + i * .09 })); } }
-  if (j.k === ULTIMO && !fez) { fez = true; grava(); vitoria(); setTimeout(() => aviso({ titulo: 'Você fez o elefante!', estrelas: 3, botoes: [{ icone: 'ir', texto: 'Continuar', acao() {} }, { icone: 'denovo', texto: 'Recomeçar', acao: comecar }] }), 900); }
+  if (k + 1 > achados) { achados = k + 1; guardar('juntar.achados', achados); if (k < ULTIMO) { festa = { k, t: 0 }; tocar('subiu', { espera: .25 }); } }
+  if (j.k === ULTIMO && !fez) { fez = true; grava(); tocar('vitoria', { espera: .2 }); setTimeout(() => aviso({ titulo: 'Você fez o elefante!', estrelas: 3, botoes: [{ icone: 'ir', texto: 'Continuar', acao() {} }, { icone: 'denovo', texto: 'Recomeçar', acao: comecar }] }), 900); }
 }
 function abrirEspaco() {
   let some = b.filter(p => p.k <= 2); if (some.length < 3) some = [...b].sort((p, q) => p.k - q.k).slice(0, 3);
   for (const p of some) for (let i = 0; i < 7; i++) { const a = i * .9; efeitos.push({ x: p.x, y: p.y, vx: Math.cos(a) * .4, vy: Math.sin(a) * .4, t: .6, cor: i % 2 ? '#fff' : BICHOS[p.k].cor, r: .014 }); }
-  b = b.filter(p => !some.includes(p)); for (const p of b) { p.fora = 0; p.idade = 0; } tom(500, .3, { ate: 1100, tipo: 'triangle' }); grava();
+  b = b.filter(p => !some.includes(p)); for (const p of b) { p.fora = 0; p.idade = 0; } tocar('subiu'); grava();
 }
 function passo(dt) {
   T += dt; pronto = Math.min(1, pronto + dt / .5); for (const j of andar(b, dt)) juntou(j);
   for (const e of efeitos) { e.t -= dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += .8 * dt; } efeitos = efeitos.filter(e => e.t > 0);
   if (festa && (festa.t += dt) > 1.700) festa = null; if ((salvar += dt) > 2) { salvar = 0; grava(); }
-  if (encheu(b) && !avisoAberto()) { tom(260, .35, { tipo: 'triangle', ate: 140 }); aviso({ titulo: 'Encheu a caixa!', botoes: [{ icone: 'mais', texto: 'Abrir espaço', acao: abrirEspaco }, { icone: 'denovo', texto: 'Recomeçar', acao: comecar }] }); }
+  if (encheu(b) && !avisoAberto()) { tocar('cheio'); aviso({ titulo: 'Encheu a caixa!', botoes: [{ icone: 'mais', texto: 'Abrir espaço', acao: abrirEspaco }, { icone: 'denovo', texto: 'Recomeçar', acao: comecar }] }); }
 }
 const px = x => X + x * w, py = y => Y + y * w;
 function desenhar() {
