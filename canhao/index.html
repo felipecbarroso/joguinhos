@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#ffb347">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icone.png"><link rel="icon" href="../icone.png">
+<title>Canhão da Festa</title><link rel="stylesheet" href="../comum.css">
+<style>body{background:#ffc46b;--tom:#b3262e}#bolas{position:fixed;z-index:2;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;justify-content:center;gap:6px;pointer-events:none}
+#bolas i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8a93ad,#23283b 65%);border:2px solid #fff}#bolas i.foi{background:#0002;border-color:#fff8}
+#carrega{position:fixed;inset:0;display:grid;place-items:center;font-size:28px;color:#7a2a12}</style></head>
+<body><div id="carrega">Preparando a festa...</div><canvas id="c"></canvas><div id="bolas"></div>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js","rapier":"../lib/rapier.es.js"}}</script>
+<script type="module" src="jogo.js"></script></body></html>
