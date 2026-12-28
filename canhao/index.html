@@ -7,7 +7,10 @@
 <title>Canhão da Festa</title><link rel="stylesheet" href="../comum.css">
 <style>body{background:#ffc46b;--tom:#b3262e}#bolas{position:fixed;z-index:2;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;justify-content:center;gap:6px;pointer-events:none}
 #bolas i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8a93ad,#23283b 65%);border:2px solid #fff}#bolas i.foi{background:#0002;border-color:#fff8}
+#bolas.gigante i{width:36px;height:36px}#bolas.tripla i{width:36px;border-radius:12px;background:radial-gradient(circle at 6px 50%,#23283b 5px,#0000 6px),radial-gradient(circle at 16px 50%,#23283b 5px,#0000 6px),radial-gradient(circle at 26px 50%,#23283b 5px,#0000 6px),#fff}#bolas.bomba i{background:radial-gradient(circle at 35% 30%,#ff9a6e,#d01f2c 65%)}#bolas i.foi{background:#0002!important}
+#dica{position:fixed;z-index:2;top:calc(env(safe-area-inset-top) + 66px);left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;white-space:nowrap;background:#fff;color:#7a2a12;border-radius:99px;padding:8px 18px;font-size:18px;pointer-events:none;opacity:0;transition:opacity .4s}#dica.on{opacity:1}#dica b{color:#ff9a1f;font-size:22px;line-height:1}
+#dica i{width:20px;height:20px;border-radius:50%;background:#ff4f9a}#dica i.foi{background:#e3dfe6}
 #carrega{position:fixed;inset:0;display:grid;place-items:center;font-size:28px;color:#7a2a12}</style></head>
-<body><div id="carrega">Preparando a festa...</div><canvas id="c"></canvas><div id="bolas"></div>
+<body><div id="carrega">Preparando a festa...</div><canvas id="c"></canvas><div id="bolas"></div><div id="dica" role="status"></div>
 <script type="importmap">{"imports":{"three":"../lib/three.module.min.js","rapier":"../lib/rapier.es.js"}}</script>
 <script type="module" src="jogo.js"></script></body></html>

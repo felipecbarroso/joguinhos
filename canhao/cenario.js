@@ -1,10 +1,11 @@
 // Fundo de festa junina e texturas das peças, tudo pintado em código.
 import * as THREE from 'three';
-import { pintar, CORES } from './arraial.js';
+import { pintar, CORES, TEMAS } from './arraial.js';
+export { TEMAS };
 const tela = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return [k, k.getContext('2d')]; };
 const pronta = k => { const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
-export function cenario(w, h, hor) { const d = Math.min(2, devicePixelRatio || 1), [k, c] = tela(w * d, h * d); c.scale(d, d); pintar(c, w, h, hor); return pronta(k); }
+export function cenario(w, h, hor, tema) { const d = Math.min(2, devicePixelRatio || 1), [k, c] = tela(w * d, h * d); c.scale(d, d); pintar(c, w, h, hor, tema); return pronta(k); }
 
 const estrela = (c, x, y, r) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); };
 const quadro = (c, fundo, borda) => { c.scale(2, 1); c.fillStyle = fundo; c.fillRect(0, 0, 128, 128); c.strokeStyle = borda; c.lineWidth = 14; c.strokeRect(5, 5, 118, 118); };
@@ -21,6 +22,7 @@ const T = {
   bolhas(c) { quadro(c, '#ff7fd0', '#fff0fb'); for (const [x, y, r] of [[52, 72, 27], [86, 46, 17], [90, 88, 11], [42, 33, 9]]) { c.fillStyle = '#ffffff55'; c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.arc(x, y, r * .6, 3.500, 4.600); c.stroke(); } },
   raio(c) { quadro(c, '#2456c9', '#ffd21f'); c.fillStyle = '#ffd21f'; c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.beginPath(); for (const [x, y] of [[74, 20], [36, 70], [60, 70], [50, 108], [92, 54], [67, 54]]) c.lineTo(x, y); c.closePath(); c.stroke(); c.fill(); },
   galaxia(c) { quadro(c, '#3a1580', '#d58bff'); c.lineCap = 'round'; for (const [k, l] of [['#ff9af0', 9], ['#ffffff', 4]]) { c.strokeStyle = k; c.lineWidth = l; for (const s of [0, 3.140]) { c.beginPath(); for (let i = 0; i < 40; i++) { const a = i * .11 + s, r = 5 + i * .95; c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r * .8); } c.stroke(); } } c.fillStyle = '#fff0a0'; for (const [x, y, r] of [[30, 34, 8], [98, 92, 8], [96, 30, 6], [32, 98, 6], [64, 64, 9]]) estrela(c, x, y, r); },
+  dourada(c) { quadro(c, '#ffc21a', '#fff3b0'); c.fillStyle = '#fff'; estrela(c, 64, 67, 46); c.fillStyle = '#ff9a1f'; estrela(c, 64, 67, 32); },
   mesa(c) { c.fillStyle = '#c5803b'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#a9672a'; for (let i = 0; i < 6; i++) c.fillRect(0, i * 22, 256, 3); },
 };
 export function tex(n) { const [k, c] = tela(256, 128); T[n](c); return pronta(k); }
