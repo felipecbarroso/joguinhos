@@ -5,7 +5,7 @@ const cv = document.getElementById('c'), c = cv.getContext('2d');
 // Regra: as vasilhas começam livres. O primeiro peixe ocupa uma vazia; o igual cai na mesma, e o par vai embora.
 let W, H, X0, L, u, topo, rAq, yAq, yTanque, chao, fundo, nAq = 5;
 let nivel = lembrar('peixes.fase', 1), T = 0;
-let bolhas, fila, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado, dica;
+let bolhas, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado, dica;
 
 const topbar = barra([{ icone: 'dica', nome: 'Dica', acao: () => { dica = acharDica(); parado = 0; if (!dica) cheias(); } }, { icone: 'denovo', nome: 'Recomeçar', acao: () => comecar() }]);
 
@@ -19,7 +19,7 @@ function medir() {
   if (bolhas && antes) for (const b of bolhas) { b.x = b.px = X0 + (b.x - x0) * u / antes; b.y = b.py = chao - (chaoA - b.y) * u / antes; b.r *= u / antes; }
 }
 const RAIO = [0, 27, 35, 41, 46, 51, 55];
-let esc = 1; // aumenta as bolhas para que só parte da fase caiba na tela; o resto cai conforme elas estouram
+const esc = 1.5; // tamanho das bolhas e dos peixes, igual em todas as fases
 const raioDe = n => RAIO[Math.min(6, Math.max(1, n))] * u * esc, raio = b => raioDe(b.n); // b.n = com quantos peixes ela veio: o tamanho não muda até estourar
 const xAq = i => X0 + L * (i + .5) / nAq;
 
@@ -31,33 +31,29 @@ function comecar(n = nivel) {
   const p = []; for (let i = 0; i < pares; i++) p.push(quais[i % tipos], quais[i % tipos]);
   for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
   // nunca dois peixes iguais na mesma bolha: o repetido fica para a próxima
-  fila = []; while (p.length) {
+  const fila = []; while (p.length) {
     const cabem = 1 + Math.floor(Math.pow(R(), .8) * (n === 1 ? 4 : 5)), peixes = [];
     for (let i = 0; i < p.length && peixes.length < cabem;) if (peixes.includes(p[i])) i++; else peixes.push(p.splice(i, 1)[0]);
     fila.push({ peixes, trava: 0 });
   }
   if (n >= 4) for (let i = 3; i < fila.length; i += Math.max(5, 11 - Math.floor(n / 3))) fila[i].trava = 2 + Math.floor(R() * 2);
   bolhas = []; voos = []; particulas = []; total = pares * 2; guardados = 0; ajudas = 0; acabou = false; parado = 0; dica = null;
-  esc = 1; const cabe = L * (chao - yTanque) * CHEIO, soma = fila.reduce((s, d) => s + Math.PI * raioDe(d.peixes.length) ** 2, 0); esc = Math.min(1.6, Math.max(1, Math.sqrt(cabe / (soma * .45))));
-  encher(true);
+  empilhar(fila);
   aquarios = Array(nAq).fill(null);
 }
 
-const CHEIO = .64; // quanto da água as bolhas ocupam
 function nova(d, y) {
   const b = { ...d, n: d.peixes.length, peixes: d.peixes.map(k => ({ k, x: 0, y: 0, f: Math.random() * 6 })), fase: Math.random() * 6, treme: 0 };
   b.r = raio(b); b.x = b.px = X0 + b.r + Math.random() * (L - 2 * b.r); b.y = b.py = y; arrumar(b, 1); bolhas.push(b);
 }
-function encher(inicio) {
-  const area = L * (chao - yTanque) * CHEIO;
-  let usada = bolhas.reduce((s, b) => s + Math.PI * b.r * b.r, 0), i = 0;
-  while (fila.length && usada < area) {
-    const d = fila.shift(), r = raioDe(d.peixes.length);
-    usada += Math.PI * r * r; nova(d, inicio ? chao - r - i * 60 * u : yTanque - r - 20 - i * 60 * u); i++;
-    if (!inicio) break; // cai uma de cada vez
-  }
-  if (inicio) { for (let k = 0; k < 420; k++) fisica(1 / 60); for (const b of bolhas) { b.px = b.x; b.py = b.y; } }
+// Um tubo cheio: todas as bolhas da fase já estão empilhadas e a tela mostra só a parte de baixo.
+function empilhar(fila) {
+  let alto = 0;
+  for (const d of fila) { const r = raioDe(d.peixes.length); nova(d, chao - alto - r); alto += Math.PI * r * r / L * 1.250; }
+  for (let k = 0; k < 600; k++) fisica(1 / 60);
+  for (const b of bolhas) { b.px = b.x; b.py = b.y; }
 }
+const naTela = b => b.y + b.r * .5 > yTanque;
 // espalha os peixes em roda dentro da bolha
 function arrumar(b, passo) {
   const n = b.peixes.length, d = n < 2 ? 0 : raioDe(n) - 20 * u * esc;
@@ -69,7 +65,7 @@ function fisica(dt) {
     b.px = b.x; b.py = b.y; b.x += vx; b.y += vy + 1100 * u * dt * dt;
     b.r += (raio(b) - b.r) * .12;
   }
-  for (let it = 0; it < 7; it++) {
+  for (let it = 0; it < 16; it++) {
     for (let i = 0; i < bolhas.length; i++) for (let j = i + 1; j < bolhas.length; j++) {
       const a = bolhas[i], b = bolhas[j]; let dx = b.x - a.x, dy = b.y - a.y; const m = a.r + b.r, q = dx * dx + dy * dy;
       if (q >= m * m) continue; const d = Math.sqrt(q) || .01, s = (m - d) / d * .5, wa = b.r * b.r / (a.r * a.r + b.r * b.r) * 2; dx *= s; dy *= s;
@@ -113,7 +109,7 @@ function descongelar(o) {
 }
 function esvaziar() {
   ajudas++; const p = []; aquarios.forEach((a, i) => { if (a?.tem === 1) { p.push(a.k); guardados -= a.chegou; aquarios[i] = null; voos = voos.filter(v => v.alvo.a !== a); } });
-  while (p.length) nova({ peixes: p.splice(0, 3), trava: 0 }, yTanque - 50 * u);
+  while (p.length) nova({ peixes: p.splice(0, 3), trava: 0 }, yTanque + raioDe(3)); // voltam logo abaixo da prateleira
 }
 function acharDica() {
   const vis = {}; for (const b of bolhas) if (!b.trava) for (const p of b.peixes) if (b.y + p.y > yTanque) (vis[p.k] ??= []).push({ b, k: p.k });
@@ -131,9 +127,9 @@ function passo(dt) {
   voos = voos.filter(v => !v.fim);
   aquarios.forEach((a, i) => { if (a?.cheio && (a.sai -= dt) <= 0) aquarios[i] = null; });
   for (const p of particulas) { p.v -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * u * dt; } particulas = particulas.filter(p => p.v > 0);
-  if (fila.length && bolhas.every(b => b.y - b.r > yTanque + raioDe(fila[0].peixes.length) * 1.3)) encher(); // só cai outra se houver espaço em cima
+
   // se só sobraram congeladas, a de cima se solta para a fase nunca travar
-  if (bolhas.length && bolhas.every(b => b.trava)) { const o = bolhas.reduce((a, b) => b.y < a.y ? b : a); o.trava = 1; descongelar(o); }
+  const vis = bolhas.filter(naTela); if (vis.length && vis.every(b => b.trava)) { const o = vis.reduce((a, b) => b.y < a.y ? b : a); o.trava = 1; descongelar(o); }
   if (parado > (nivel === 1 ? 2.500 : 9) && !dica && !acabou) dica = acharDica();
   if (!acabou && guardados === total) { acabou = true; tocar('vitoria', { espera: .3 }); const f = nivel; guardar('peixes.fase', f + 1);
     setTimeout(() => acabou && aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(f + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(f) }] }), 700); }
@@ -176,4 +172,4 @@ let ant = 0;
 function quadro(t) { const dt = Math.min(.04, (t - ant) / 1000 || .016); ant = t; if (!avisoAberto()) for (let s = dt; s > 0; s -= 1 / 60) passo(Math.min(s, 1 / 60)); desenhar(); requestAnimationFrame(quadro); }
 comecar(); requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, acharDica, encostar, estado: () => ({ nivel, bolhas, fila, aquarios, guardados, total, acabou, voos }) };
+window.jogo = { passo, desenhar, comecar, acharDica, encostar, estado: () => ({ nivel, bolhas, aquarios, guardados, total, acabou, voos }) };

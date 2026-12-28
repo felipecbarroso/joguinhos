@@ -1,5 +1,5 @@
 // Guarda os jogos no aparelho. Abre na hora pelo que está guardado e busca a versão nova por trás.
-const CAIXA = 'joguinhos-v7';
+const CAIXA = 'joguinhos-v8';
 const TUDO = ['./', 'comum.css', 'comum.js', 'som.js', 'capa-canhao.js', 'capa-juntar.js', 'juntar/', 'juntar/jogo.js', 'juntar/fisica.js', 'juntar/bichos.js', 'manifest.json', 'icone.png', 'peixes/', 'peixes/jogo.js', 'peixes/desenho.js',
   'canhao/', 'canhao/jogo.js', 'canhao/fases.js', 'canhao/cenario.js', 'canhao/arraial.js', 'lib/three.module.min.js', 'lib/rapier.es.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(TUDO.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
