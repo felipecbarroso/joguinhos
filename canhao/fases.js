@@ -28,8 +28,8 @@ export const FASES = [
   { bolas: 7, catavento: .8, mesas: [{ d: ['p', 'pp', 'pip', 'pppp'] }] },
   { bolas: 6, mesas: [{ x: -1.5, anda: { y: .5, w: 1 }, d: ['c', 'cc', 'ccc'] }, { x: 1.5, anda: { y: -.5, w: 1 }, d: ['p', 'pp', 'pap'] }] },
   { bolas: 8, pinata: { vida: 5, a: .18, w: .8, forma: 'estrela' }, mesas: [] },
-  { bolas: 6, bola: 'gigante', mesas: [{ f: 2, d: ['cccccc', 'cctccc', 'bbbbbb', 'bbbbbb'] }] },
-  { bolas: 9, baloes: { tipo: 'roda', n: 10, w: .5 }, mesas: [] },
+  { bolas: 6, bola: 'gigante', mesas: [{ f: 2, d: ['cccc', 'cctc', 'bbbb'] }] },
+  { bolas: 11, baloes: { tipo: 'roda', n: 10, w: .5 }, mesas: [] },
   { bolas: 6, bola: 'tripla', mesas: [{ x: -1.5, d: ['bbb', 'bbb', 'bbb', 'btb'] }, { x: 1.5, d: ['ggg', 'ggg', 'ggg', 'ggg'] }] },
   { bolas: 7, mesas: [{ x: -1.9, d: ['c', 'cc', 'cc'] }, { x: 0, h: 1.1, d: ['p', 'xp', 'pp'] }, { x: 1.9, h: .4, d: ['g', 'gg', 'gg'] }] },
 ];
@@ -103,9 +103,9 @@ function montada(n, sorteio) {
     case 'baloes': { const q = 8 + Math.floor(R() * 3); return { bolas: q, baloes: { tipo: carta(['roda', 'onda', 'sobe', 'oito'], 11, bloco), n: q, w: .45 + R() * .15 + duro * .25 }, mesas: [] }; }
     case 'estrelas': { const mesas = dupla('d'); mesas[0].d = monta(carta(MEDIAS, 5, n * 2), 0, 'd'); if (R() < .5) return { bolas: 5, estrelas: 1, mesas: junta ? mesas.map((m, i) => ({ ...m, gira: i ? .5 : -.5 })) : mesas };
       const d = cinco('d'), meio = d[0].search(/[a-z]/); if (meio >= 0) d[0] = d[0].slice(0, meio) + 'd' + d[0].slice(meio + 1); return { bolas: 5, estrelas: 1, mesas: [{ d, anda: junta ? anda() : undefined }] }; }
-    case 'catavento': return { bolas: 9, catavento: (.7 + duro * .3) * sinal(), mesas: junta ? dupla() : [{ d: grande() }] };
+    case 'catavento': return { bolas: 10, catavento: (.7 + duro * .3) * sinal(), mesas: junta ? dupla() : [{ d: grande() }] };
     case 'alturas': { const h = carta([[0, 1.1, .4], [1, 0, 1], [0, .6, 1.2], [1.2, .6, 0]], 13, bloco); return { bolas: 9, mesas: h.map((h, i) => ({ x: (i - 1) * 1.9, h, d: monta(carta(FINAS, 9, n * 3 + i), i), anda: junta && i === 1 ? { y: .4, w: 1 } : undefined })) }; }
-    case 'bola': { const bola = ['bomba', 'gigante', 'tripla'][bloco % 3], d = junta ? cinco() : grande(); return { bola, bolas: { bomba: 5, gigante: 6, tripla: 6 }[bola], mesas: [{ d, f: bola === 'gigante' ? 2 : 1, anda: junta ? anda() : undefined }] }; }
+    case 'bola': { const bola = ['bomba', 'gigante', 'tripla'][bloco % 3], d = junta ? cinco() : grande(); return { bola, bolas: { bomba: 5, gigante: 7, tripla: 6 }[bola], mesas: [{ d, f: bola === 'gigante' && d.every(l => l.length < 6) ? 2 : 1, anda: junta ? anda() : undefined }] }; }
     case 'gira': return { bolas: 7, mesas: dupla().map((m, i) => ({ ...m, gira: (.45 + duro * .15) * (i ? -1 : 1) })) };
     default: { const f = um([1, 1, 2]); return { bolas: 5 + f, mesas: [{ d: grande(), f }] }; }
   }
