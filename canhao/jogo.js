@@ -3,6 +3,7 @@ import RAPIER from 'rapier';
 import { barra, aviso, avisoAberto, tocar, guardar, lembrar, sorteio } from '../comum.js';
 import { fase } from './fases.js';
 import { cenario, tex } from './cenario.js';
+import { criarEfeitos, malhaRaio, FESTA } from './efeitos.js';
 
 const topbar = barra([{ icone: 'denovo', nome: 'Recomeçar', acao: () => comecar() }]);
 const elBolas = document.getElementById('bolas');
@@ -30,6 +31,12 @@ const M = {
   s: { m: mat({ map: tex('pedra'), roughness: .9 }), peso: 1.500, cor: '#8791a8', quebra: 2 },
   g: { m: mat({ map: tex('gelo'), roughness: .1, transparent: true, opacity: .82 }), peso: .8, cor: '#a5e6ff', quebra: 1 },
 };
+// caixinhas com efeito: uma pancada e elas abrem
+const BRILHA = [];
+for (const [l, nome, cor] of [['t', 'tinta', '#ffffff'], ['v', 'vento', '#8fe3d8'], ['a', 'bolhas', '#ff9ae6'], ['e', 'raio', '#ffd21f'], ['i', 'galaxia', '#a45bff']]) { const t = tex(nome), m = mat({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .2, roughness: .35 }); BRILHA.push(m); M[l] = { m, peso: .6, cor, quebra: 1 }; }
+{ const m = M.x.m[0]; m.emissiveMap = m.map; m.emissive.set('#ffffff'); BRILHA.push(m); }
+const fx = criarEfeitos(cena); cena.add(malhaRaio);
+const matTinta = FESTA.map(c => mat({ color: c, roughness: .25 }));
 const matMesa = mat({ map: tex('mesa') }), matPe = mat({ color: '#c0392b' });
 const geoCil = new THREE.CylinderGeometry(CEL * .47, CEL * .47, ALT * .985, 22), geoPote = new THREE.LatheGeometry([[0, -.5], [.32, -.5], [.44, -.3], [.47, -.05], [.42, .2], [.32, .34], [.4, .42], [.4, .5], [0, .5]].map(([x, y]) => new THREE.Vector2(x * CEL, y * ALT * .985)), 22);
 const geoBola = new THREE.SphereGeometry(.34, 24, 16), matBola = mat({ color: '#2a3048', roughness: .25, metalness: .5 }), geoCaco = new THREE.TetrahedronGeometry(.13);
@@ -48,7 +55,7 @@ const BASE = new THREE.Vector3(0, .68, 7.200); canhao.position.copy(BASE);
 const mira = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: '#fff', depthTest: false, transparent: true }); mira.add(new THREE.Mesh(new THREE.RingGeometry(.3, .38, 32), m), new THREE.Mesh(new THREE.CircleGeometry(.09, 20), m)); mira.renderOrder = 9; mira.children.forEach(x => x.renderOrder = 9); mira.visible = false; cena.add(mira); }
 
 // ---------- estado ----------
-let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo;
+let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo, magias = [], lento = 0;
 const porCol = new Map();
 
 function corpoDe(x, y, z, w, tipo, giro) {
@@ -63,6 +70,7 @@ function corpoDe(x, y, z, w, tipo, giro) {
 function comecar(n = nivel) {
   nivel = n; guardar('canhao.fase', n); topbar.fase(n);
   for (const l of [pecas, mesas, balas, cacos]) for (const o of l || []) cena.remove(o.m);
+  fx.limpar(); magias = []; lento = 0;
   mundo?.free(); fila?.free(); mundo = new RAPIER.World({ x: 0, y: -11, z: 0 }); mundo.timestep = 1 / 60; mundo.numSolverIterations = 8; fila = new RAPIER.EventQueue(true); porCol.clear();
   pecas = []; mesas = []; balas = []; cacos = []; mortos = []; acabou = false; ultimo = -99; ajudas = 0; calmo = 0;
   mundo.createCollider(RAPIER.ColliderDesc.cuboid(60, .5, 60).setTranslation(0, -.5, 0).setFriction(1));
@@ -122,15 +130,48 @@ function tirar(p) { if (p.morta) return; p.morta = true; const c = p.b.collider(
 function quebrar(p) {
   if (p.morta) return; const o = p.m.position.clone(); tirar(p);
   for (let i = 0; i < 8 + p.w * 3; i++) caco(o, M[p.tipo].cor, 5);
-  tocar({ g: 'gelo', s: 'pedra', p: 'louca', x: 'fogos' }[p.tipo]);
+  tocar({ g: 'gelo', s: 'pedra', p: 'louca', x: 'fogos', t: 'tinta', v: 'vento', a: 'magia', e: 'raio', i: 'suga' }[p.tipo]);
+  magica(p.tipo, o);
   if (p.tipo === 'x') {
-    treme = 1.300;
-    for (let i = 0; i < 45; i++) caco(o, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964', '#ffffff'][i % 5], 13);
+    treme = 1.500; lento = .3; fx.fogos(o);
     for (const q of [...pecas]) if (!q.morta && q !== p) { const d = q.m.position.clone().sub(o), r = d.length(); if (r > 2.300) continue; if (M[q.tipo].quebra && r < 1.200) mortos.push(q); else { const k = q.b.mass() * 9 * (1 - r / 2.600); d.normalize(); q.b.applyImpulse({ x: d.x * k, y: (d.y + .5) * k, z: (d.z - .5) * k }, true); } }
   }
 }
+// ---------- caixinhas com efeito ----------
+const perto = (o, r) => pecas.filter(p => !p.morta && !p.fora).map(p => ({ p, d: p.m.position.distanceTo(o) })).filter(q => q.d < r).sort((a, b) => a.d - b.d);
+const empurra = (p, x, y, z) => { const k = p.b.mass(); p.b.applyImpulse({ x: x * k, y: y * k, z: z * k }, true); };
+const fuja = (p, o, f, sobe = .4) => { const d = p.m.position.clone().sub(o); d.z -= .25; d.normalize(); empurra(p, d.x * f, (Math.max(0, d.y) + sobe) * f, d.z * f); };
+function magica(tipo, o) {
+  if (tipo === 't') { treme = .8; fx.tinta(o); perto(o, 2.600).forEach(({ p, d }, i) => { if (!M[p.tipo].quebra || 'psg'.includes(p.tipo)) p.m.material = matTinta[i % matTinta.length]; fuja(p, o, 6.500 * (1 - d / 3.400)); }); }
+  if (tipo === 'v') magias.push({ tipo, o, t: 0, dur: 1.700 });
+  if (tipo === 'a') { fx.flutua(o); magias.push({ tipo, o, t: 0, dur: 2, l: perto(o, 2.200).map(({ p }) => { p.b.setGravityScale(0, true); return { p, b: fx.bolhaEm(p.m, .5 + (p.w - 1) * .29), v: new THREE.Vector3((p.m.position.x - o.x) * .45 + Math.random() * .4 - .2, 1 + Math.random() * .7, Math.random() * .3) }; }) }); }
+  if (tipo === 'e') { treme = .8; fx.flash(o, '#7fc0ff', 3); fx.faiscas(o); const l = [], livres = perto(o, 4).map(q => q.p); let de = o; while (livres.length && l.length < 8) { livres.sort((a, b) => a.m.position.distanceTo(de) - b.m.position.distanceTo(de)); const p = livres.shift(); if (p.m.position.distanceTo(de) > 2) break; l.push(p); de = p.m.position; } magias.push({ tipo, o, t: 0, dur: 1, l, de: o.clone(), n: 0 }); }
+  if (tipo === 'i') { fx.galaxia(o, 1.100); magias.push({ tipo, o, t: 0, dur: 1.100 }); }
+}
+function passoMagias(dt) {
+  for (const g of magias) {
+    g.t += dt; const fim = g.t >= g.dur, k = g.t / g.dur;
+    if (g.tipo === 'v') {
+      fx.vento(g.o, k, T);
+      for (const p of pecas) { if (p.morta || p.fora) continue; const q = p.m.position, x = q.x - g.o.x, z = q.z - g.o.z, r = Math.hypot(x, z) || .01; if (r > 1.900) continue; const v = p.v, f = Math.min(1, k * 5);
+        empurra(p, (-z / r * 5 - x * 1.500 - v.x) * .12 * f, ((q.y < 5 ? 2.600 : 0) - v.y) * .12 * f + .16 * f, (x / r * 5 - z * 1.500 - v.z) * .12 * f); if (fim) fuja(p, g.o, 6, .2); }
+      if (fim) { const c = new THREE.Vector3(g.o.x, 3.600, g.o.z); fx.anel(c, '#c8fff5', 3, .5); fx.papel(c, 40, 7); }
+    } else if (g.tipo === 'a') {
+      for (const q of g.l) { if (q.feito) continue; const { p } = q; if (p.morta) { q.feito = true; fx.furaBolha(q.b); continue; }
+        if (g.t > g.dur - .5 + (q.v.y - 1) * .7) { q.feito = true; fx.furaBolha(q.b); p.b.setGravityScale(1, true); fuja(p, g.o, 3.500, 0); tocar('estouro', { vol: .7 }); continue; }
+        const v = p.v; empurra(p, (q.v.x - v.x) * .1, (q.v.y - v.y) * .1, (q.v.z - v.z) * .1); }
+    } else if (g.tipo === 'e') {
+      while (g.n < g.l.length && g.t > .06 + g.n * .09) { const p = g.l[g.n++]; if (p.morta) continue; const b = p.m.position.clone(); fx.raio(g.de, b); g.de = b; if (M[p.tipo].quebra) mortos.push(p); else { fuja(p, g.o, 6, .5); p.b.applyTorqueImpulse({ x: .02, y: 0, z: .03 }, true); } }
+    } else if (g.tipo === 'i') {
+      for (const { p, d } of perto(g.o, 2.900)) { const c = g.o.clone().sub(p.m.position).normalize(); if (!fim) { const v = p.v, f = d > .75 ? 5 : 0; empurra(p, (c.x * f - c.y * 2 - v.x) * .1, (c.y * f + c.x * 2 - v.y) * .1 + .18, (c.z * f - v.z) * .1); } else fuja(p, g.o, 9, .35); }
+      if (fim) { treme = 1.300; lento = .25; tocar('pedra', { vol: .6 }); fx.flash(g.o, '#c58bff', 7); fx.anel(g.o, '#e6b8ff', 3.200, .5); fx.anel(g.o, '#7fc8ff', 2.300, .65); fx.estrelas(g.o, 90, 10, ['#ff9af0', '#8ad4ff', '#c58bff', '#fff0a0'], .65); }
+    }
+    if (fim && !(g.tipo === 'a' && g.l.some(q => !q.feito) && g.t < g.dur + 1) && !(g.tipo === 'e' && g.n < g.l.length)) g.fim = true;
+  }
+  magias = magias.filter(g => !g.fim);
+}
 function passo() {
-  const dt = 1 / 60; T += dt;
+  const dt = 1 / 60; T += dt; fx.passo(dt); passoMagias(dt);
   for (const p of pecas) { const v = p.b.linvel(); p.v.set(v.x, v.y, v.z); } for (const p of balas) { const v = p.b.linvel(); p.v.set(v.x, v.y, v.z); p.furou = false; }
   mundo.step(fila);
   fila.drainCollisionEvents((h1, h2, comecou) => {
@@ -147,7 +188,7 @@ function passo() {
   let mexe = false;
   for (const p of pecas) if (!p.morta) { const y = p.b.translation().y; if (!p.fora && y < TOPO - .15) p.fora = true; if (p.fora && (p.tFora += dt) > 2.200) { caco(p.m.position, '#ffffff', 2); tirar(p); } else if (!p.fora && p.v.lengthSq() > .6) mexe = true; }
   pecas = pecas.filter(p => !p.morta); for (const b of balas) if ((b.t += dt) > 4 || b.b.translation().z < -25) tirar(b); balas = balas.filter(b => !b.morta);
-  calmo = mexe ? 0 : calmo + dt;
+  calmo = mexe || magias.length ? 0 : calmo + dt;
   if (!acabou) {
     if (!pecas.some(p => !p.fora)) { acabou = true; tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
       setTimeout(() => aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
@@ -165,12 +206,13 @@ function medir() {
   const hor = new THREE.Vector3(0, 0, -135).project(cam); cena.background?.dispose?.(); cena.background = cenario(innerWidth, innerHeight, (1 - hor.y) / 2);
 }
 function desenhar() {
-  sincroniza(); tubo.position.copy(V).normalize().multiplyScalar(-.35 * recuo);
+  sincroniza(); fx.desenhar(cv.height / (2 * Math.tan(cam.fov * Math.PI / 360))); BRILHA.forEach((m, i) => { m.emissiveIntensity = .22 + Math.sin(performance.now() / 260 + i * 1.300) * .16; }); tubo.position.copy(V).normalize().multiplyScalar(-.35 * recuo);
   cam.position.set(POS.x + Math.sin(T * 70) * treme * .07, POS.y + Math.cos(T * 60) * treme * .07, POS.z); mira.scale.setScalar(1 + Math.sin(performance.now() / 120) * .08); ren.render(cena, cam);
 }
 addEventListener('resize', medir); medir(); comecar(); alvo.set(0, 3, 0); mirar();
 let ant = 0, sobra = 0;
-function quadro(t) { sobra += Math.min(.05, (t - ant) / 1000 || 0); ant = t; while (sobra >= 1 / 60) { sobra -= 1 / 60; if (!avisoAberto()) passo(); } desenhar(); requestAnimationFrame(quadro); }
+function quadro(t) { const d = Math.min(.05, (t - ant) / 1000 || 0); lento = Math.max(0, lento - d); sobra += lento > 0 ? d * .35 : d; ant = t; // câmera lenta no estouro
+  while (sobra >= 1 / 60) { sobra -= 1 / 60; if (!avisoAberto()) passo(); } desenhar(); requestAnimationFrame(quadro); }
 requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, atira(x, y, z) { alvo.set(x, y, z); mirar(); atirar(); }, estado: () => ({ nivel, bolas, acabou, pecas, balas }) };
+window.jogo = { passo, desenhar, comecar, atira(x, y, z) { alvo.set(x, y, z); mirar(); atirar(); }, quebrar: p => mortos.push(p), estado: () => ({ nivel, bolas, acabou, pecas, balas, magias, fx, desenhos: ren.info.render.calls }) };
