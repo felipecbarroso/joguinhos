@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from 'rapier';
-import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, falar, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, venceu, guardar, lembrar, sorteio } from '../comum.js';
 import { fase, EFEITOS } from './fases.js';
 import { cenario, tex, TEMAS } from './cenario.js';
 import { criarEfeitos, malhaRaio, FESTA } from './efeitos.js';
@@ -58,7 +58,7 @@ const BASE = new THREE.Vector3(0, .68, 7.200); canhao.position.copy(BASE);
 const mira = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: '#fff', depthTest: false, transparent: true }); mira.add(new THREE.Mesh(new THREE.RingGeometry(.3, .38, 32), m), new THREE.Mesh(new THREE.CircleGeometry(.09, 20), m)); mira.renderOrder = 9; mira.children.forEach(x => x.renderOrder = 9); mira.visible = false; cena.add(mira); }
 
 // ---------- estado ----------
-let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo, magias = [], lento = 0, tf = 0, regra = {}, helice = null, tema = -1, tiro = null, seguidos = 0;
+let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo, magias = [], lento = 0, tf = 0, regra = {}, helice = null, tema = -1, tiro = null;
 const porCol = new Map();
 
 function corpoDe(x, y, z, w, tipo, giro, mesa) {
@@ -123,7 +123,7 @@ function dica() {
 function comecar(n = nivel) {
   nivel = n; guardar('canhao.fase', n); topbar.fase(n);
   for (const l of [pecas, mesas, balas, cacos]) for (const o of l || []) cena.remove(o.m);
-  fx.limpar(); magias = []; lento = 0; tf = 0; tiro = null; seguidos = 0; limparElogio(); if (helice) cena.remove(helice); helice = null;
+  fx.limpar(); magias = []; lento = 0; tf = 0; tiro = null; limparElogio(); if (helice) cena.remove(helice); helice = null;
   { const t = Math.floor((n - 1) / 10) % TEMAS.length; if (t !== tema) { tema = t; pintaTema(); } }
   mundo?.free(); fila?.free(); mundo = new RAPIER.World({ x: 0, y: -11, z: 0 }); mundo.timestep = 1 / 60; mundo.numSolverIterations = 8; fila = new RAPIER.EventQueue(true); porCol.clear();
   pecas = []; mesas = []; balas = []; cacos = []; mortos = []; acabou = false; ultimo = -99; ajudas = 0; calmo = 0;
@@ -175,10 +175,10 @@ function atirar() {
   }
   tocar('canhao'); for (let i = 0; i < 9; i++) caco(o, '#ffffff', 2.500, n);
 }
-// elogio de cada tiro: conforme quantas peças ele derrubou; acertos seguidos empolgam mais
+// só tiro arrasador ganha elogio: derrubar 9 peças ou mais de uma vez (ou 3 balões)
 function avaliar() {
-  if (!tiro) return; const { n } = tiro; tiro = null; if (!n) { seguidos = 0; return; } seguidos++;
-  const base = n >= 14 ? 4 : n >= 9 ? 3 : n >= 6 ? 2 : n >= 3 ? 1 : 0; elogiar(Math.min(4, Math.max(base, Math.floor(seguidos / 2))), { vezes: n, y: innerHeight * .2 });
+  if (!tiro) return; const { n } = tiro; tiro = null; if (regra.pinata || n < (regra.baloes ? 3 : 9)) return;
+  elogiar(regra.baloes ? Math.min(4, n - 1) : n >= 18 ? 4 : n >= 13 ? 3 : 2, { vezes: n, y: innerHeight * .2 });
 }
 let toque = false;
 cv.addEventListener('pointerdown', e => { if (avisoAberto() || acabou || !bolas) return; toque = true; apontar(e.clientX, e.clientY); mira.visible = true; });
@@ -268,7 +268,7 @@ function passo() {
   calmo = mexe || magias.length ? 0 : calmo + dt;
   if (!acabou) {
     if (!pecas.some(p => !p.fora && (!regra.estrelas || p.tipo === 'd'))) { acabou = true; avaliar(); tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
-      setTimeout(() => acabou && nivel === n && (falar('you-did-it', { forca: 9, espera: .15 }), true) && aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
+      setTimeout(() => acabou && nivel === n && (venceu(.15), true) && aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
     else if (!bolas && T - ultimo > 2.500 && (calmo > .6 || T - ultimo > 7)) aviso({ titulo: 'Quase!', botoes: [{ icone: 'mais', texto: 'Mais 3 bolas', acao: () => { ajudas++; bolas = maxBolas = 3; pintaBolas(); } }, { icone: 'denovo', texto: 'De novo', acao: () => comecar() }] });
   }
   for (const c of cacos) { c.t -= dt; c.v.y -= 11 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 9; c.m.rotation.y += dt * 7; if (c.m.position.y < .05) { c.m.position.y = .05; c.v.set(0, 0, 0); } if (c.t < .25) c.m.scale.multiplyScalar(.86); if (c.t <= 0) cena.remove(c.m); } cacos = cacos.filter(c => c.t > 0);

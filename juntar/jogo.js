@@ -37,9 +37,9 @@ function juntou(j) {
   for (let i = 0; i < 10 + e * 2; i++) { const a = Math.random() * 6.283, v = (.25 + Math.random() * .5) * (1 + e * .1); efeitos.push({ x: j.x, y: j.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: .6, cor: [corDe(k), '#fff', '#ffe04a'][i % 3], r: .008 + Math.random() * .012 }); }
   const fim = k >= ultimo() && !cresce;
   if (k + 1 > achados || fim) { achados = Math.max(achados, k + 1); guardar('juntar.achou', achados); festa = { k, t: 0 }; tocar(fim ? 'vitoria' : 'subiu', { espera: .25 }); }
-  // elogio: junções em cadeia (uma puxando a outra) ou um bicho já grandinho
+  // elogio só em cadeia de 5 ou mais junções, ou ao nascer o maior antes do último
   serie = T - ultimaJuncao < 1.300 ? serie + 1 : 1; ultimaJuncao = T;
-  if (!festa && !fim && (serie > 1 || e >= 5)) elogiar(Math.min(4, Math.max(serie - 2, e - 6, 0)), { vezes: serie, y: py(LINHA) + 26 });
+  if (!festa && !fim && (serie >= 5 || e >= CABEM - 2)) elogiar(Math.min(4, Math.max(serie - 3, e - 7)), { vezes: serie, y: py(LINHA) + 26 });
   if (fim) cresce = 1.600; // deixa ela ver o bichinho grande e então a área aumenta
 }
 // A área aumenta: a câmera se afasta, todos encolhem juntos e chega uma coleção nova

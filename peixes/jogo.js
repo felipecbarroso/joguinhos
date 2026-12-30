@@ -1,4 +1,4 @@
-import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, falar, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, venceu, guardar, lembrar, sorteio } from '../comum.js';
 import { bicho, bolha, brilho, mar, atras, frente, prateleira, CORES } from './desenho.js';
 
 const cv = document.getElementById('c'), c = cv.getContext('2d');
@@ -9,10 +9,11 @@ let bolhas, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado
 
 const topbar = barra([{ icone: 'dica', nome: 'Dica', acao: () => { dica = acharDica(); parado = 0; if (!dica) cheias(); } }, { icone: 'denovo', nome: 'Recomeçar', acao: () => comecar() }]);
 
-// cada par ganha um elogio; pares seguidos (até 5 s entre um e outro) empolgam mais
+// só sequências longas de pares (até 5 s entre um e outro) ganham elogio
+const MARCOS = { 10: 2, 28: 4 };
 function festejar() {
   combo = T - ultimoPar < 5 ? combo + 1 : 1; ultimoPar = T;
-  elogiar(combo > 9 ? (combo % 6 === 3 ? 4 : 1 + Math.floor(Math.random() * 3)) : [0, 0, 1, 1, 2, 2, 3, 3, 3, 4][combo], { vezes: combo, y: yTanque + 50 * u });
+  if (combo in MARCOS) elogiar(MARCOS[combo], { vezes: combo, y: yTanque + 50 * u });
 }
 
 function medir() {
@@ -137,7 +138,7 @@ function passo(dt) {
   // se só sobraram congeladas, a de cima se solta para a fase nunca travar
   const vis = bolhas.filter(naTela); if (vis.length && vis.every(b => b.trava)) { const o = vis.reduce((a, b) => b.y < a.y ? b : a); o.trava = 1; descongelar(o); }
   if (parado > (nivel === 1 ? 2.500 : 9) && !dica && !acabou) dica = acharDica();
-  if (!acabou && guardados === total) { acabou = true; tocar('vitoria', { espera: .3 }); falar('you-did-it', { forca: 9, espera: .5 }); const f = nivel; guardar('peixes.fase', f + 1);
+  if (!acabou && guardados === total) { acabou = true; tocar('vitoria', { espera: .3 }); venceu(.5); const f = nivel; guardar('peixes.fase', f + 1);
     setTimeout(() => acabou && aviso({ titulo: 'Muito bem!', estrelas: Math.max(1, 3 - ajudas), botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(f + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(f) }] }), 700); }
 }
 

@@ -49,13 +49,17 @@ export function aviso({ titulo, estrelas, botoes }) {
 const ELOGIOS = [['Nice', 'Good', 'Yay'], ['Great', 'Sweet', 'Super'], ['Awesome', 'Wonderful', 'Fantastic'], ['Amazing', 'Incredible'], ['Unbelievable']];
 const arquivoDaFala = t => t.toLowerCase().replaceAll(' ', '-');
 if (/\/(peixes|canhao|juntar)\//.test(location.pathname)) preparar([...ELOGIOS.flat(), 'You did it'].map(arquivoDaFala)); // falas gravadas com o Kokoro (voz artificial, licença Apache 2.0)
-let ultimoElogio = '';
+// É para ser raro: os jogos só chamam em jogada boa de verdade, e aqui há um intervalo mínimo (menor para o elogio máximo).
+let ultimoElogio = '', quando = -1e9;
 export function elogiar(n, { vezes = 0, y = innerHeight * .3 } = {}) {
+  const agora = performance.now(); if (agora - quando < (n === 4 ? 30000 : 45000)) return; quando = agora;
   const l = ELOGIOS[n].filter(t => t !== ultimoElogio || ELOGIOS[n].length === 1), txt = ultimoElogio = l[Math.floor(Math.random() * l.length)];
   limparElogio(); const e = document.createElement('div'); e.className = 'elogio e' + n; e.style.top = y + 'px'; e.style.fontSize = Math.min(38 + n * 6, innerWidth * 1.450 / (txt.length + 1)) + 'px';
   for (const [t, c] of [[txt + '!', 'txt'], ...(vezes > 1 ? [['x' + vezes, 'vezes']] : [])]) { const q = document.createElement('div'); q.className = c; q.dataset.t = t; q.textContent = t; e.append(q); }
   document.body.append(e); setTimeout(() => e.remove(), 1300); falar(arquivoDaFala(txt), { forca: n, espera: .12 }); return txt;
 }
+// "You did it!" de vez em quando, não em toda vitória
+export function venceu(espera) { if (performance.now() - quando > 25000 && Math.random() < .4) { quando = performance.now(); falar('you-did-it', { forca: 9, espera }); } }
 export const limparElogio = () => document.querySelector('.elogio')?.remove();
 export const avisoAberto = () => !!document.querySelector('.fundo');
 
