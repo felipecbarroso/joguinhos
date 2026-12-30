@@ -1,23 +1,19 @@
-import { barra, aviso, avisoAberto, tocar, falar, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, falar, guardar, lembrar, sorteio } from '../comum.js';
 import { bicho, bolha, brilho, mar, atras, frente, prateleira, CORES } from './desenho.js';
 
 const cv = document.getElementById('c'), c = cv.getContext('2d');
 // Regra: as vasilhas começam livres. O primeiro peixe ocupa uma vazia; o igual cai na mesma, e o par vai embora.
 let W, H, X0, L, u, topo, rAq, yAq, yTanque, chao, fundo, nAq = 5;
 let nivel = lembrar('peixes.fase', 1), T = 0;
-let bolhas, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado, dica, combo = 0, ultimoPar = -9, elogio = null, ultimaFala = '';
-
-// Elogios: cada par ganha um, e pares seguidos (até 5 s entre um e outro) vão ficando mais empolgados.
-const ELOGIOS = [['Nice', 'Good', 'Yay'], ['Great', 'Sweet', 'Super'], ['Awesome', 'Wonderful', 'Fantastic'], ['Amazing', 'Incredible'], ['Unbelievable']];
-// A voz ainda não foi gravada. Quando os arquivos existirem em voz/, é só ligar esta linha (e pôr os arquivos no sw.js):
-// preparar([...ELOGIOS.flat(), 'You did it'].map(arq));
-function arq(t) { return t.toLowerCase().replaceAll(' ', '-'); }
-function elogiar() {
-  combo = T - ultimoPar < 5 ? combo + 1 : 1; ultimoPar = T; const n = combo > 9 ? (combo % 6 === 3 ? 4 : 1 + Math.floor(Math.random() * 3)) : [0, 0, 1, 1, 2, 2, 3, 3, 3, 4][combo], l = ELOGIOS[n].filter(t => t !== ultimaFala), txt = l[Math.floor(Math.random() * l.length)] || ELOGIOS[4][0];
-  ultimaFala = txt; elogio = { txt, n, t: 0, combo }; falar(arq(txt), { forca: n, espera: .12 });
-}
+let bolhas, aquarios, voos, particulas, total, guardados, ajudas, acabou, parado, dica, combo = 0, ultimoPar = -9;
 
 const topbar = barra([{ icone: 'dica', nome: 'Dica', acao: () => { dica = acharDica(); parado = 0; if (!dica) cheias(); } }, { icone: 'denovo', nome: 'Recomeçar', acao: () => comecar() }]);
+
+// cada par ganha um elogio; pares seguidos (até 5 s entre um e outro) empolgam mais
+function festejar() {
+  combo = T - ultimoPar < 5 ? combo + 1 : 1; ultimoPar = T;
+  elogiar(combo > 9 ? (combo % 6 === 3 ? 4 : 1 + Math.floor(Math.random() * 3)) : [0, 0, 1, 1, 2, 2, 3, 3, 3, 4][combo], { vezes: combo, y: yTanque + 50 * u });
+}
 
 function medir() {
   const d = Math.min(devicePixelRatio || 1, 2.500), antes = u, x0 = X0, chaoA = chao;
@@ -47,7 +43,7 @@ function comecar(n = nivel) {
     fila.push({ peixes, trava: 0 });
   }
   if (n >= 4) for (let i = 3; i < fila.length; i += Math.max(5, 11 - Math.floor(n / 3))) fila[i].trava = 2 + Math.floor(R() * 2);
-  bolhas = []; voos = []; particulas = []; total = pares * 2; guardados = 0; ajudas = 0; acabou = false; parado = 0; dica = null; combo = 0; ultimoPar = -9; elogio = null;
+  bolhas = []; voos = []; particulas = []; total = pares * 2; guardados = 0; ajudas = 0; acabou = false; parado = 0; dica = null; combo = 0; ultimoPar = -9; limparElogio();
   empilhar(fila);
   aquarios = Array(nAq).fill(null);
 }
@@ -129,11 +125,11 @@ function acharDica() {
 }
 
 function passo(dt) {
-  T += dt; if (elogio && (elogio.t += dt) > 1.300) elogio = null; parado += dt; fisica(dt);
+  T += dt; parado += dt; fisica(dt);
   for (const b of bolhas) { arrumar(b, .14); b.treme = Math.max(0, b.treme - dt * 2.500); }
   for (const v of voos) { v.t += dt; if (v.t >= .5 && !v.fim) { v.fim = true;
     { const a = v.alvo.a; a.chegou++; guardados++; tocar('mergulho');
-      if (a.chegou === 2) { a.cheio = true; a.sai = .55; elogiar(); tocar('par', { n: 3 + Math.floor(Math.random() * 4), espera: .05 }); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
+      if (a.chegou === 2) { a.cheio = true; a.sai = .55; festejar(); tocar('par', { n: 3 + Math.floor(Math.random() * 4), espera: .05 }); for (let i = 0; i < 14; i++) particulas.push({ x: xAq(v.alvo.aq), y: yAq, vx: (Math.random() - .5) * 260 * u, vy: -Math.random() * 230 * u, r: 4 * u, v: .8, g: 500, cor: ['#ffd21f', '#fff', CORES[a.k]][i % 3] }); } } } }
   voos = voos.filter(v => !v.fim);
   aquarios.forEach((a, i) => { if (a?.cheio && (a.sai -= dt) <= 0) aquarios[i] = null; });
   for (const p of particulas) { p.v -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * u * dt; } particulas = particulas.filter(p => p.v > 0);
@@ -168,16 +164,7 @@ function desenhar() {
   for (const v of voos) { const t = Math.max(0, v.t / .5), e = t * t * (3 - 2 * t), tx = xAq(v.alvo.aq), ty = yAq;
     bicho(c, v.k, v.x0 + (tx - v.x0) * e, v.y0 + (ty - v.y0) * e - Math.sin(e * 3.140) * 36 * u, (38 + Math.sin(e * 3.140) * 16) * u, Math.sin(T * 22) * .18, tx < v.x0); }
   for (const p of particulas) { c.globalAlpha = Math.min(1, p.v * 2); c.fillStyle = p.cor || '#e4f7ff'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); } c.globalAlpha = 1;
-  if (elogio) palavra(elogio);
   if (nivel === 1 && dica && bolhas.includes(dica.b) && !acabou) mao(dica);
-}
-const TINTAS = [['#ffffff', '#1f7fd6'], ['#b9ff6a', '#1b8a4a'], ['#ffe04a', '#d9541e'], ['#ff9ae6', '#8a2bc0'], ['#ffe04a', '#d9204f']];
-function palavra(e) {
-  const { t, n, combo, txt } = e, s = t < .18 ? t / .18 * 1.200 : t < .3 ? 1.200 - (t - .18) / .12 * .2 : 1, tam = Math.min((38 + n * 6) * u, L * 1.500 / (txt.length + 1)), [cor, borda] = TINTAS[n];
-  c.save(); c.globalAlpha = Math.min(1, (1.300 - t) * 4); c.translate(W / 2, yTanque + (62 - t * 16) * u); c.rotate(Math.sin(T * 7) * .025 * (n + 1) - .04); c.scale(s, s); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  c.font = `900 ${tam}px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui`; c.strokeStyle = '#fff'; c.lineWidth = tam * .34; c.strokeText(txt + '!', 0, 0); c.strokeStyle = borda; c.lineWidth = tam * .2; c.strokeText(txt + '!', 0, 0); c.fillStyle = cor; c.fillText(txt + '!', 0, 0);
-  if (combo > 1) { c.font = `900 ${22 * u}px ui-rounded,system-ui`; c.strokeStyle = borda; c.lineWidth = 7 * u; c.strokeText('x' + combo, 0, tam * .9); c.fillStyle = '#fff'; c.fillText('x' + combo, 0, tam * .9); }
-  c.restore();
 }
 function mao(d) {
   const p = d.b.peixes.find(p => p.k === d.k); if (!p) return; const x = d.b.x + p.x + 4 * u, y = d.b.y + p.y + (6 + Math.abs(Math.sin(T * 4)) * 12) * u;
@@ -191,4 +178,4 @@ let ant = 0;
 function quadro(t) { const dt = Math.min(.04, (t - ant) / 1000 || .016); ant = t; if (!avisoAberto()) for (let s = dt; s > 0; s -= 1 / 60) passo(Math.min(s, 1 / 60)); desenhar(); requestAnimationFrame(quadro); }
 comecar(); requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, acharDica, encostar, estado: () => ({ nivel, bolhas, aquarios, guardados, total, acabou, voos, elogio, combo }) };
+window.jogo = { passo, desenhar, comecar, acharDica, encostar, estado: () => ({ nivel, bolhas, aquarios, guardados, total, acabou, voos, combo }) };

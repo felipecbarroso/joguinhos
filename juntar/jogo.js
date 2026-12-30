@@ -1,9 +1,9 @@
-import { barra, aviso, avisoAberto, tocar, guardar, lembrar } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, guardar, lembrar } from '../comum.js';
 import { bichinho, campo, corDe, GRUPO, MUNDOS } from './bichos.js';
 import { mundo, CABEM, CRESCE, raioDe, ALT, LINHA, novo, andar, encheu } from './fisica.js';
 
 const cv = document.getElementById('c'), c = cv.getContext('2d');
-let W, H, w, X, Y, yFila, yProx, fundo, T = 0, b, atual, prox, mx = .5, pronto, pontos, soltos, efeitos = [], festa = null, cresce = 0, zoom = null, fundoVelho = null, letreiro = null, dedo = false, salvar = 0;
+let W, H, w, X, Y, yFila, yProx, fundo, T = 0, b, atual, prox, mx = .5, pronto, pontos, soltos, efeitos = [], festa = null, cresce = 0, zoom = null, fundoVelho = null, letreiro = null, serie = 0, ultimaJuncao = -9, dedo = false, salvar = 0;
 let achados = lembrar('juntar.achou', 0) || Math.max(3, lembrar('juntar.achados', 1) + 2); // quantos bichinhos ela já descobriu (antes a fila começava na joaninha)
 const lugar = () => mundo.base / GRUPO, ultimo = () => mundo.base + CABEM - 1, elenco = k => k - mundo.base;
 const topbar = barra([{ icone: 'denovo', nome: 'Recomeçar', acao: () => { if (!avisoAberto()) aviso({ titulo: 'Começar de novo?', botoes: [{ icone: 'ir', texto: 'Continuar', acao() {} }, { icone: 'denovo', texto: 'Recomeçar', acao: comecar }] }); } }]);
@@ -19,7 +19,7 @@ function medir() {
 function pintaFundo() { const d = cv.width / W; fundo = document.createElement('canvas'); fundo.width = cv.width; fundo.height = cv.height; const f = fundo.getContext('2d'); f.scale(d, d); campo(f, W, H, lugar() % MUNDOS.length); }
 // caem os menores; conforme aparecem bichos maiores na caixa, os que caem crescem também
 function sorteia() { const hi = Math.min(7, Math.max(3, Math.max(0, ...b.map(p => elenco(p.k))) - 1)), lo = Math.max(0, hi - 4); return mundo.base + lo + Math.floor(Math.random() * (hi - lo)); }
-function comecar() { mundo.base = 0; b = []; soltos = 0; pontos = 0; atual = sorteia(); prox = sorteia(); pronto = 1; festa = zoom = letreiro = null; cresce = 0; efeitos = []; pintaFundo(); mostraPontos(); grava(); }
+function comecar() { mundo.base = 0; b = []; soltos = 0; pontos = 0; atual = sorteia(); prox = sorteia(); pronto = 1; festa = zoom = letreiro = null; cresce = 0; serie = 0; ultimaJuncao = -9; limparElogio(); efeitos = []; pintaFundo(); mostraPontos(); grava(); }
 function grava() { if (!zoom) guardar('juntar.sem_fim', { b: b.map(p => [p.k, +p.x.toFixed(4), +p.y.toFixed(4)]), base: mundo.base, atual, prox, pontos, soltos }); }
 function abrir() {
   let g = lembrar('juntar.sem_fim', null);
@@ -37,6 +37,9 @@ function juntou(j) {
   for (let i = 0; i < 10 + e * 2; i++) { const a = Math.random() * 6.283, v = (.25 + Math.random() * .5) * (1 + e * .1); efeitos.push({ x: j.x, y: j.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: .6, cor: [corDe(k), '#fff', '#ffe04a'][i % 3], r: .008 + Math.random() * .012 }); }
   const fim = k >= ultimo() && !cresce;
   if (k + 1 > achados || fim) { achados = Math.max(achados, k + 1); guardar('juntar.achou', achados); festa = { k, t: 0 }; tocar(fim ? 'vitoria' : 'subiu', { espera: .25 }); }
+  // elogio: junções em cadeia (uma puxando a outra) ou um bicho já grandinho
+  serie = T - ultimaJuncao < 1.300 ? serie + 1 : 1; ultimaJuncao = T;
+  if (!festa && !fim && (serie > 1 || e >= 5)) elogiar(Math.min(4, Math.max(serie - 2, e - 6, 0)), { vezes: serie, y: py(LINHA) + 26 });
   if (fim) cresce = 1.600; // deixa ela ver o bichinho grande e então a área aumenta
 }
 // A área aumenta: a câmera se afasta, todos encolhem juntos e chega uma coleção nova
@@ -93,4 +96,4 @@ let ant = 0, sobra = 0;
 function quadro(t) { sobra += Math.min(.05, (t - ant) / 1000 || 0); ant = t; while (sobra >= 1 / 60) { sobra -= 1 / 60; if (!avisoAberto()) passo(1 / 60); } desenhar(); requestAnimationFrame(quadro); }
 medir(); abrir(); requestAnimationFrame(quadro);
 // usado só para testar
-window.jogo = { passo, desenhar, comecar, soltar, grava, mira(x) { mx = x; }, aumentar, por(l) { b = l.map(([k, x, y]) => novo(k, x, y)); }, estado: () => ({ b, pontos, atual, prox, pronto, achados, X, Y, w, base: mundo.base, zoom, cresce }) };
+window.jogo = { passo, desenhar, comecar, soltar, grava, mira(x) { mx = x; }, aumentar, por(l) { b = l.map(([k, x, y]) => novo(k, x, y)); }, estado: () => ({ b, pontos, atual, prox, pronto, achados, serie, X, Y, w, base: mundo.base, zoom, cresce }) };

@@ -45,6 +45,19 @@ export function aviso({ titulo, estrelas, botoes }) {
   }
   document.body.append(f);
 }
+// Elogio em letras grandes, igual em todos os jogos. n: 0 (bom) a 4 (inacreditável); vezes: mostra "x3"; y: altura na tela.
+const ELOGIOS = [['Nice', 'Good', 'Yay'], ['Great', 'Sweet', 'Super'], ['Awesome', 'Wonderful', 'Fantastic'], ['Amazing', 'Incredible'], ['Unbelievable']];
+// A voz ainda não foi gravada. Quando os arquivos existirem em voz/, é só ligar esta linha (e pôr os arquivos no sw.js):
+// preparar([...ELOGIOS.flat(), 'You did it'].map(arquivoDaFala));
+const arquivoDaFala = t => t.toLowerCase().replaceAll(' ', '-');
+let ultimoElogio = '';
+export function elogiar(n, { vezes = 0, y = innerHeight * .3 } = {}) {
+  const l = ELOGIOS[n].filter(t => t !== ultimoElogio || ELOGIOS[n].length === 1), txt = ultimoElogio = l[Math.floor(Math.random() * l.length)];
+  limparElogio(); const e = document.createElement('div'); e.className = 'elogio e' + n; e.style.top = y + 'px'; e.style.fontSize = Math.min(38 + n * 6, innerWidth * 1.450 / (txt.length + 1)) + 'px';
+  for (const [t, c] of [[txt + '!', 'txt'], ...(vezes > 1 ? [['x' + vezes, 'vezes']] : [])]) { const q = document.createElement('div'); q.className = c; q.dataset.t = t; q.textContent = t; e.append(q); }
+  document.body.append(e); setTimeout(() => e.remove(), 1300); falar(arquivoDaFala(txt), { forca: n, espera: .12 }); return txt;
+}
+export const limparElogio = () => document.querySelector('.elogio')?.remove();
 export const avisoAberto = () => !!document.querySelector('.fundo');
 
 export const sorteio = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

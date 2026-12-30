@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from 'rapier';
-import { barra, aviso, avisoAberto, tocar, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, guardar, lembrar, sorteio } from '../comum.js';
 import { fase, EFEITOS } from './fases.js';
 import { cenario, tex, TEMAS } from './cenario.js';
 import { criarEfeitos, malhaRaio, FESTA } from './efeitos.js';
@@ -58,7 +58,7 @@ const BASE = new THREE.Vector3(0, .68, 7.200); canhao.position.copy(BASE);
 const mira = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: '#fff', depthTest: false, transparent: true }); mira.add(new THREE.Mesh(new THREE.RingGeometry(.3, .38, 32), m), new THREE.Mesh(new THREE.CircleGeometry(.09, 20), m)); mira.renderOrder = 9; mira.children.forEach(x => x.renderOrder = 9); mira.visible = false; cena.add(mira); }
 
 // ---------- estado ----------
-let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo, magias = [], lento = 0, tf = 0, regra = {}, helice = null, tema = -1;
+let mundo, fila, pecas, mesas, balas, cacos = [], bolas, maxBolas, T = 0, ultimo, acabou, recuo = 0, treme = 0, mortos = [], ajudas = 0, calmo, magias = [], lento = 0, tf = 0, regra = {}, helice = null, tema = -1, tiro = null, seguidos = 0;
 const porCol = new Map();
 
 function corpoDe(x, y, z, w, tipo, giro, mesa) {
@@ -123,7 +123,7 @@ function dica() {
 function comecar(n = nivel) {
   nivel = n; guardar('canhao.fase', n); topbar.fase(n);
   for (const l of [pecas, mesas, balas, cacos]) for (const o of l || []) cena.remove(o.m);
-  fx.limpar(); magias = []; lento = 0; tf = 0; if (helice) cena.remove(helice); helice = null;
+  fx.limpar(); magias = []; lento = 0; tf = 0; tiro = null; seguidos = 0; limparElogio(); if (helice) cena.remove(helice); helice = null;
   { const t = Math.floor((n - 1) / 10) % TEMAS.length; if (t !== tema) { tema = t; pintaTema(); } }
   mundo?.free(); fila?.free(); mundo = new RAPIER.World({ x: 0, y: -11, z: 0 }); mundo.timestep = 1 / 60; mundo.numSolverIterations = 8; fila = new RAPIER.EventQueue(true); porCol.clear();
   pecas = []; mesas = []; balas = []; cacos = []; mortos = []; acabou = false; ultimo = -99; ajudas = 0; calmo = 0;
@@ -163,7 +163,7 @@ function mirar() {
 }
 function atirar() {
   if (!bolas || acabou || avisoAberto()) return;
-  bolas--; pintaBolas(); ultimo = T; recuo = 1; treme = .5; const n = V.clone().normalize(), o = BASE.clone().addScaledVector(n, 1.200);
+  avaliar(); tiro = { n: 0, t: T }; bolas--; pintaBolas(); ultimo = T; recuo = 1; treme = .5; const n = V.clone().normalize(), o = BASE.clone().addScaledVector(n, 1.200);
   // recalcula a partir da boca do canhão para acertar bem onde ela tocou
   const d = alvo.clone().sub(o), t = d.length() / VEL, v = { x: d.x / t, y: d.y / t + 5.500 * t, z: d.z / t };
   const tb = regra.bola, raioB = { gigante: .6, tripla: .25 }[tb] || .34, dens = { gigante: 3.500, tripla: 6 }[tb] || 5;
@@ -174,6 +174,11 @@ function atirar() {
     const m = new THREE.Mesh(geoBola, tb === 'bomba' ? matBomba : matBola); m.scale.setScalar(raioB / .34); m.castShadow = true; cena.add(m); const p = { b, m, bala: true, bomba: tb === 'bomba', t: 0, v: new THREE.Vector3(vx, v.y, vz) }; porCol.set(col.handle, p); balas.push(p);
   }
   tocar('canhao'); for (let i = 0; i < 9; i++) caco(o, '#ffffff', 2.500, n);
+}
+// elogio de cada tiro: conforme quantas peças ele derrubou; acertos seguidos empolgam mais
+function avaliar() {
+  if (!tiro) return; const { n } = tiro; tiro = null; if (!n) { seguidos = 0; return; } seguidos++;
+  const base = n >= 14 ? 4 : n >= 9 ? 3 : n >= 6 ? 2 : n >= 3 ? 1 : 0; elogiar(Math.min(4, Math.max(base, Math.floor(seguidos / 2))), { vezes: n, y: innerHeight * .2 });
 }
 let toque = false;
 cv.addEventListener('pointerdown', e => { if (avisoAberto() || acabou || !bolas) return; toque = true; apontar(e.clientX, e.clientY); mira.visible = true; });
@@ -189,7 +194,7 @@ function caco(p, cor, f = 4, dir) {
 }
 function tirar(p) { if (p.morta) return; p.morta = true; const c = p.b.collider(0); if (c) porCol.delete(c.handle); mundo.removeRigidBody(p.b); cena.remove(p.m); }
 function quebrar(p) {
-  if (p.morta) return; const o = p.m.position.clone(); tirar(p);
+  if (p.morta) return; const o = p.m.position.clone(); if (tiro && !p.fora) tiro.n++; tirar(p);
   for (let i = 0; i < 8 + p.w * 3; i++) caco(o, M[p.tipo].cor, 5);
   tocar({ g: 'gelo', s: 'pedra', p: 'louca', x: 'fogos', t: 'tinta', v: 'vento', a: 'magia', e: 'raio', i: 'suga', o: 'estouro', z: 'fogos' }[p.tipo]);
   magica(p.tipo, o);
@@ -249,7 +254,7 @@ function passo() {
     for (const [p, o] of [[a, b], [b, a]]) if (p?.bomba && !o?.bala) p.boom = true;
     for (const [p, o] of [[a, b], [b, a]]) if (p && !p.bala) {
       const forte = o?.bala ? vel > 4 : vel > 5.500; if (!forte) continue;
-      if (p.vida && !(p.bateu > T - .15)) { p.bateu = T; if (--p.vida <= 0) { mortos.push(p); if (o?.bala) o.furou = true; } else if (p.tipo === 'z') { p.giro = 1; treme = .7; tocar('louca'); tocar('subiu', { n: p.max - p.vida }); fx.papel(p.m.position, 26, 6); fx.estrelas(p.m.position, 14, 6); for (let i = 0; i < 12; i++) caco(p.m.position, FESTA[i % FESTA.length], 7); dica(); } else tocar('trinca'); }
+      if (p.vida && !(p.bateu > T - .15)) { p.bateu = T; if (--p.vida <= 0) { mortos.push(p); if (o?.bala) o.furou = true; } else if (p.tipo === 'z') { if (tiro) tiro.n++; p.giro = 1; treme = .7; tocar('louca'); tocar('subiu', { n: p.max - p.vida }); fx.papel(p.m.position, 26, 6); fx.estrelas(p.m.position, 14, 6); for (let i = 0; i < 12; i++) caco(p.m.position, FESTA[i % FESTA.length], 7); dica(); } else tocar('trinca'); }
       else if (!p.vida && T - (p.som || 0) > .12) { p.som = T; tocar(p.tipo === 'c' ? 'lata' : 'madeira', { vol: Math.min(1, .35 + vel / 16) }); }
     }
   });
@@ -257,11 +262,12 @@ function passo() {
   for (const p of balas) if (p.boom && !p.morta) { const t = p.b.translation(), o = new THREE.Vector3(t.x, t.y, t.z); tirar(p); tocar('fogos'); explosao(o); }
   while (mortos.length) quebrar(mortos.shift());
   let mexe = false;
-  for (const p of pecas) if (!p.morta && !p.fixo) { const y = p.b.translation().y; if (!p.fora && y < p.mesa.b.translation().y - .15) p.fora = true; if (p.fora && (p.tFora += dt) > 2.200) { caco(p.m.position, '#ffffff', 2); tirar(p); } else if (!p.fora && p.v.lengthSq() > .6) mexe = true; }
+  for (const p of pecas) if (!p.morta && !p.fixo) { const y = p.b.translation().y; if (!p.fora && y < p.mesa.b.translation().y - .15) { p.fora = true; if (tiro) tiro.n++; } if (p.fora && (p.tFora += dt) > 2.200) { caco(p.m.position, '#ffffff', 2); tirar(p); } else if (!p.fora && p.v.lengthSq() > .6) mexe = true; }
   pecas = pecas.filter(p => !p.morta); for (const b of balas) if (!b.morta && ((b.t += dt) > 4 || b.b.translation().z < -25)) tirar(b); balas = balas.filter(b => !b.morta);
+  if (tiro && ((T - tiro.t > 1.300 && !magias.length) || T - tiro.t > 3)) avaliar();
   calmo = mexe || magias.length ? 0 : calmo + dt;
   if (!acabou) {
-    if (!pecas.some(p => !p.fora && (!regra.estrelas || p.tipo === 'd'))) { acabou = true; tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
+    if (!pecas.some(p => !p.fora && (!regra.estrelas || p.tipo === 'd'))) { acabou = true; avaliar(); tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
       setTimeout(() => acabou && nivel === n && aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
     else if (!bolas && T - ultimo > 2.500 && (calmo > .6 || T - ultimo > 7)) aviso({ titulo: 'Quase!', botoes: [{ icone: 'mais', texto: 'Mais 3 bolas', acao: () => { ajudas++; bolas = maxBolas = 3; pintaBolas(); } }, { icone: 'denovo', texto: 'De novo', acao: () => comecar() }] });
   }
