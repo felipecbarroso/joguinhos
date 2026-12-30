@@ -47,9 +47,8 @@ export function aviso({ titulo, estrelas, botoes }) {
 }
 // Elogio em letras grandes, igual em todos os jogos. n: 0 (bom) a 4 (inacreditável); vezes: mostra "x3"; y: altura na tela.
 const ELOGIOS = [['Nice', 'Good', 'Yay'], ['Great', 'Sweet', 'Super'], ['Awesome', 'Wonderful', 'Fantastic'], ['Amazing', 'Incredible'], ['Unbelievable']];
-// A voz ainda não foi gravada. Quando os arquivos existirem em voz/, é só ligar esta linha (e pôr os arquivos no sw.js):
-// preparar([...ELOGIOS.flat(), 'You did it'].map(arquivoDaFala));
 const arquivoDaFala = t => t.toLowerCase().replaceAll(' ', '-');
+if (/\/(peixes|canhao|juntar)\//.test(location.pathname)) preparar([...ELOGIOS.flat(), 'You did it'].map(arquivoDaFala)); // falas gravadas com o Kokoro (voz artificial, licença Apache 2.0)
 let ultimoElogio = '';
 export function elogiar(n, { vezes = 0, y = innerHeight * .3 } = {}) {
   const l = ELOGIOS[n].filter(t => t !== ultimoElogio || ELOGIOS[n].length === 1), txt = ultimoElogio = l[Math.floor(Math.random() * l.length)];

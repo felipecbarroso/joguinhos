@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from 'rapier';
-import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, guardar, lembrar, sorteio } from '../comum.js';
+import { barra, aviso, avisoAberto, tocar, elogiar, limparElogio, falar, guardar, lembrar, sorteio } from '../comum.js';
 import { fase, EFEITOS } from './fases.js';
 import { cenario, tex, TEMAS } from './cenario.js';
 import { criarEfeitos, malhaRaio, FESTA } from './efeitos.js';
@@ -268,7 +268,7 @@ function passo() {
   calmo = mexe || magias.length ? 0 : calmo + dt;
   if (!acabou) {
     if (!pecas.some(p => !p.fora && (!regra.estrelas || p.tipo === 'd'))) { acabou = true; avaliar(); tocar('vitoria', { espera: .4 }); const n = nivel, s = ajudas ? 1 : bolas >= 2 ? 3 : bolas >= 1 ? 2 : 1; guardar('canhao.fase', n + 1); for (let i = 0; i < 70; i++) caco({ x: (Math.random() - .5) * 5, y: 5 + Math.random() * 2, z: 1 }, ['#ff4f6d', '#ffd21f', '#36b3ff', '#4cd964'][i % 4], 5);
-      setTimeout(() => acabou && nivel === n && aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
+      setTimeout(() => acabou && nivel === n && (falar('you-did-it', { forca: 9, espera: .15 }), true) && aviso({ titulo: 'Muito bem!', estrelas: s, botoes: [{ icone: 'ir', texto: 'Próxima', acao: () => comecar(n + 1) }, { icone: 'denovo', texto: 'De novo', acao: () => comecar(n) }] }), 900); }
     else if (!bolas && T - ultimo > 2.500 && (calmo > .6 || T - ultimo > 7)) aviso({ titulo: 'Quase!', botoes: [{ icone: 'mais', texto: 'Mais 3 bolas', acao: () => { ajudas++; bolas = maxBolas = 3; pintaBolas(); } }, { icone: 'denovo', texto: 'De novo', acao: () => comecar() }] });
   }
   for (const c of cacos) { c.t -= dt; c.v.y -= 11 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 9; c.m.rotation.y += dt * 7; if (c.m.position.y < .05) { c.m.position.y = .05; c.v.set(0, 0, 0); } if (c.t < .25) c.m.scale.multiplyScalar(.86); if (c.t <= 0) cena.remove(c.m); } cacos = cacos.filter(c => c.t > 0);
