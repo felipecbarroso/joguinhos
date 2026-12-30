@@ -74,6 +74,21 @@ function pega(nome, n) {
   const [, versoes, cria] = SONS[nome], id = versoes > 1 ? nome + Math.floor(Math.random() * versoes) : nome + (n ?? '');
   if (!prontos[id]) { const d = acaba(cria(n)), b = ac.createBuffer(1, d.length, TAXA); b.getChannelData(0).set(d); prontos[id] = b; } return prontos[id];
 }
+// Voz gravada (arquivos em voz/). preparar() baixa antes, para a fala sair na hora certa.
+const falas = {}; let falando = null;
+export function preparar(nomes) { for (const n of nomes) falas[n] ??= fetch(new URL(`voz/${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); }
+// só uma fala por vez; uma de força maior interrompe a menor. Devolve false se não falou.
+export function falar(nome, { forca = 0, vol = 1, espera = 0 } = {}) {
+  if (!ligado || !ac || ac.state !== 'running' || !falas[nome]) return false;
+  if (falando && ac.currentTime < falando.ate) { if (forca <= falando.forca) return false; falando.para?.(); }
+  const eu = falando = { forca, ate: ac.currentTime + 1.500 };
+  falas[nome].then(async a => {
+    if (!a) return; const b = a.duration ? a : await new Promise((ok, erro) => ac.decodeAudioData(a, ok, erro)); falas[nome] = Promise.resolve(b); if (falando !== eu || !ligado) return;
+    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + espera; s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(saida); s.start(t); eu.ate = t + b.duration;
+    eu.para = () => { const q = ac.currentTime; g.gain.setValueAtTime(vol, q); g.gain.linearRampToValueAtTime(0, q + .06); s.stop(q + .08); };
+  }).catch(() => {});
+  return true;
+}
 // tocar('gota'), tocar('marimba', { n: 3 }) — n é a nota; vol multiplica o volume; espera em segundos
 export function tocar(nome, { n = 0, vol = 1, espera = 0 } = {}) {
   if (!ligado || !ac || ac.state !== 'running') return; const t = ac.currentTime + espera; if (Math.abs(t - (ultimo[nome] ?? -9)) < .03) return; ultimo[nome] = t;

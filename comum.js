@@ -1,5 +1,5 @@
 // Coisas que todos os jogos usam: som, progresso salvo, botões e avisos.
-import { tocar, ligar, acordar } from './som.js';
+import { tocar, ligar, acordar, falar, preparar } from './som.js';
 const P = {
   casa: '<path d="M12 3 2.5 11.2h2.7V20h5.2v-5.4h3.2V20h5.2v-8.8h2.7z"/>',
   som: '<path d="M3 9v6h4l6 5V4L7 9zM15.5 8.2v7.6a4.4 4.4 0 0 0 0-7.6zM15.500 3.600v2.200a6.700 6.700 0 0 1 0 12.400v2.200a8.800 8.800 0 0 0 0-16.800z"/>',
@@ -18,7 +18,7 @@ export const lembrar = (k, padrao) => { try { return JSON.parse(localStorage.get
 
 let mudo = lembrar('mudo', false); ligar(!mudo);
 for (const e of ['pointerdown', 'touchend', 'click']) addEventListener(e, acordar, { capture: true, passive: true });
-export { tocar };
+export { tocar, falar, preparar };
 
 // Barra de cima: casa, fase, som e botões extras do jogo.
 export function barra(extras = []) {
